@@ -2,19 +2,10 @@
 
 
 ### research
-ros2 run realsense2_camera realsense2_camera_node
-ros2 run interbotix_perception_pipelines pointcloud_pipeline
-
-ros2 launch interbotix_xsarm_perception xsarm_perception.launch.py robot_model:=rx200 use_pointcloud_tuner_gui:=true
+ros2 launch moveit_launch moveit_launch moveit_launch.launch.py use_pointcloud_tuner_gui:=true
 
 !!! displays objects positons and colours
 ros2 service call /pc_filter/get_cluster_positions interbotix_perception_msgs/srv/ClusterInfoArray
-
-### Launch Interbotix and Action Client
-Real Robot: ros2 launch moveit_launch moveit_launch.launch.py
-
-Fake Robot: ros2 launch moveit_launch moveit_launch.launch.py hardware_type:=fake
-
 
 ### Interbox launch
 ros2 launch interbotix_xsarm_moveit xsarm_moveit.launch.py robot_model:=rx200 hardware_type:=actual
