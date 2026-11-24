@@ -13,6 +13,7 @@
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>interbotix_xsarm_moveit</exec_depend>
+  <exec_depend>interbotix_xsarm_perception</exec_depend>
   <exec_depend>rx200_moveit_client</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>

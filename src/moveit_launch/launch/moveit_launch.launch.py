@@ -102,7 +102,36 @@ def launch_setup(context, *args, **kwargs):
         ],
         output={'both': 'log'},
         condition=IfCondition(use_rviz_launch_arg.perform(context)),
+<<<<<<< Updated upstream
+=======
     )
+
+
+    gripper_camera_tf = Node(
+            package='tf2_ros',
+            executable='static_transform_publisher',
+            name='gripper_to_camera_tf',
+            arguments=[
+                '--x', '-0.005', '--y', '-0.005', '--z', '0.115',
+                '--yaw', '0.0', '--pitch', '0.0', '--roll', '0.0',
+                '--frame-id', 'rx200/gripper_link',
+                '--child-frame-id', 'camera_link'
+            ]
+        )
+    # GUI part
+    
+    cube_gui_node = Node(
+            package='object_detection',
+            executable='cube_gui',
+            name='cube_control_gui',
+            output='screen'
+>>>>>>> Stashed changes
+    )
+    #'--x', '0.02', '--y', '0.035', '--z', '0.1',
+    #                '--yaw', '0.0', '--pitch', '0.78', '--roll', '0.0',
+    #                '--frame-id', 'rx200/gripper_link',
+    #                '--child-frame-id', 'camera_link'
+
 
 
     gripper_camera_tf = Node(
@@ -136,6 +165,10 @@ def launch_setup(context, *args, **kwargs):
         gripper_camera_tf,
         rx200_launch,
         moveit_client,
+<<<<<<< Updated upstream
+=======
+        cube_gui_node
+>>>>>>> Stashed changes
     ]
 
 
@@ -359,4 +392,8 @@ def generate_launch_description():
     )
 
 
+<<<<<<< Updated upstream
     return LaunchDescription(declared_arguments + [OpaqueFunction(function=launch_setup)])
+=======
+    return LaunchDescription(declared_arguments + [OpaqueFunction(function=launch_setup)])
+>>>>>>> Stashed changes

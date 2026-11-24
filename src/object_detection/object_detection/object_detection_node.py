@@ -48,8 +48,10 @@ def main(args=None):
     rclpy.spin_until_future_complete(node, future)
     reseponse = future.result()
     result = reseponse.clusters
-
-    print(type(result[0]))
+    if not result:
+        print('No clusters found')
+    else:
+        print(type(result[0]))
 
     for items in result:
         print(f'\nObject #{result.index(items)}:')
