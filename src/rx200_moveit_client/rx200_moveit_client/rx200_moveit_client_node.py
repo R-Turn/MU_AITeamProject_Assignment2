@@ -128,8 +128,8 @@ class RX200MoveItActionClient(Node):
         # joint constraint
         jc = JointConstraint()
         jc.joint_name = self.gripper_joint
-        jc.position = 0.35 if open else 0.0
-        jc.tolerance_above = 0.01
+        jc.position = 0.6 if open else 0.0
+        jc.tolerance_above = 0.03
         jc.tolerance_below = 0.01
         jc.weight = 1.0
 

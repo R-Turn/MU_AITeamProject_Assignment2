@@ -2,7 +2,7 @@
 
 
 ### research
-ros2 launch moveit_launch moveit_launch moveit_launch.launch.py use_pointcloud_tuner_gui:=true
+ros2 launch moveit_launch moveit_launch.launch.py use_pointcloud_tuner_gui:=true
 
 !!! displays objects positons and colours
 ros2 service call /pc_filter/get_cluster_positions interbotix_perception_msgs/srv/ClusterInfoArray
