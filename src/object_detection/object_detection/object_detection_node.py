@@ -45,9 +45,26 @@ class ObjectDetection(Node):
         self.stack_order = [c.strip().lower() for c in msg.data.split(',') if c.strip()]
         print('Stacking order:', self.stack_order)
 
+    def cmd_cb(self, msg):
+        cmd = msg.data.strip().lower()
+        if cmd == 'start':
+            self.is_running = True
+
+            # get sequence order?
+            # execture control node
+            
+        elif cmd == 'stop':
+            self.is_running = False
+            print('STOP command received')
+
 
     # ========== Move Command ==========
     def get_pos(self):
+        '''
+        Get List of Point Cloud objects from camera (positions in camera ref frame)
+        Input: N/A
+        Output: List Of Cluster Objects
+        '''
         request = ClusterInfoArray.Request()
         return self.move_cli.call_async(request)
 
@@ -55,18 +72,27 @@ class ObjectDetection(Node):
     # ========== Get Transform ==========
     def get_transform(self):
         '''
-        Check IF Transform Available, If yes -> Return transform
+        Obtain transfrom from camera to base frame (If Availible)
+        Input: N/A
+        Output: if found: tf2 Transform object (Translation & Rotation Quarternion)
+                if error: -1
         '''
-        can_transfrom = self.tf2_buffer.can_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=5.0))
-        if not can_transfrom:
-            self.get_logger().error('[Object Detection] Transform not obtained')
+        # Attempt to cycle buffer
+        for count in range(5):
+            can_transfrom = self.tf2_buffer.can_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=1.0))
+            if (not can_transfrom) and (count == 4):
+                self.get_logger().error('[Object Detection] Transform not obtained')
+                return -1
+
         return self.tf2_buffer.lookup_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=5.0))
 
 
     # ========== Transform position ==========
     def pos_transform(self, point, transform):
         '''
-        Input:
+        Take object positon and convert to new frame using transform
+        Input: Point-List[x,y,z], transform-tf2 transform object
+        Output: List Of Cluster Objects
         '''
         t = transform.transform.translation
         r = transform.transform.rotation
@@ -88,24 +114,22 @@ class ObjectDetection(Node):
         return new_pos
 
 
-    # ========== Process Clusters ==========
-    def process_clusters(self, future):
-        if not self.is_running:
-            return
-
-        reseponse = future.result()
-        result = reseponse.clusters
-        if not result:
-            print('No clusters found')
-        else:
-            print(type(result[0]))
-
-        for items in result:
-            print(f'\nObject #{result.index(items)}:')
-            print(f'a) position [x, y, z]: [{items.position.x}, {items.position.y}, {items.position.z}]')
-            print('b) color: ', items.color)
-            print('b) num_points: ', items.num_points)
-
+    def control(self):
+        '''
+        Main Control Node for object detection and Pick n Place
+        Input: 
+        Output:
+        '''
+        
+        # Move to capture pose
+        # get objects positon
+        # get transform
+        # transform object positions
+        # grab second block
+        # place on first block
+        # grab thrid block
+        # place on second block
+        pass
 
 # ========================================
 #                   Main
@@ -114,6 +138,7 @@ def main(args=None):
     rclpy.init(args=args)
     node = ObjectDetection()
 
+    # !!!temp
     future = node.get_pos()
     rclpy.spin_until_future_complete(node, future)
     reseponse = future.result()
