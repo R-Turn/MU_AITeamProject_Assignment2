@@ -45,16 +45,6 @@ class ObjectDetection(Node):
         self.stack_order = [c.strip().lower() for c in msg.data.split(',') if c.strip()]
         print('Stacking order:', self.stack_order)
 
-    def cmd_cb(self, msg):
-        cmd = msg.data.strip().lower()
-        if cmd == 'start':
-            self.is_running = True
-            future = self.get_pos()
-            future.add_done_callback(self.process_clusters)
-        elif cmd == 'stop':
-            self.is_running = False
-            print('STOP command received')
-
 
     # ========== Move Command ==========
     def get_pos(self):
@@ -124,40 +114,30 @@ def main(args=None):
     rclpy.init(args=args)
     node = ObjectDetection()
 
-    rclpy.spin(node)
+    future = node.get_pos()
+    rclpy.spin_until_future_complete(node, future)
+    reseponse = future.result()
+    result = reseponse.clusters
+
+    if len(result) == 0:
+        node.get_logger().error('[Object Detection] No Objects Detected')
+
+    print(type(result[0]))
+    for items in result:
+        print(f'\nObject #{result.index(items)}:')
+        print(f'a) position [x, y, z]: [{items.position.x}, {items.position.y}, {items.position.z}]', )
+        print('b) color: ', items.color)
+        print('b) num_points: ', items.num_points)
+
+    transform = node.get_transform()
+
+    for object in result:
+        point = [object.position.x, object.position.y, object.position.z]
+        new_pos = node.pos_transform(point, transform)
+        print(new_pos)
+
 
     rclpy.shutdown()
-
-
-
-#def main(args=None):
-#    rclpy.init(args=args)
-#    node = ObjectDetection()
-#
-#    future = node.get_pos()
-#    rclpy.spin_until_future_complete(node, future)
-#    reseponse = future.result()
-#    result = reseponse.clusters
-#
-#    if len(result) == 0:
-#        node.get_logger().error('[Object Detection] No Objects Detected')
-#
-#    print(type(result[0]))
-#    for items in result:
-#        print(f'\nObject #{result.index(items)}:')
-#        print(f'a) position [x, y, z]: [{items.position.x}, {items.position.y}, {items.position.z}]', )
-#        print('b) color: ', items.color)
-#        print('b) num_points: ', items.num_points)
-#
-#    transform = node.get_transform()
-#
-#    for object in result:
-#        point = [object.position.x, object.position.y, object.position.z]
-#        new_pos = node.pos_transform(point, transform)
-#        print(new_pos)
-#
-#
-#    rclpy.shutdown()
 
 if __name__ == '__main__':
     main()

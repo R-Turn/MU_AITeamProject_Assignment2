@@ -24,7 +24,7 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'object_detection_node = object_detection.object_detection_node:main',
+            'object_detection = object_detection.object_detection_node:main',
             'cube_gui = object_detection.cube_gui_node:main', 
 
 
