@@ -18,6 +18,7 @@ from rclpy.action import ActionClient
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import MotionPlanRequest, Constraints, JointConstraint
 
+from custom_interfaces.srv import MoveCommand, GripCommand
 
 # ========================================
 #                   Class
@@ -33,6 +34,12 @@ class ObjectDetection(Node):
         self.is_running = False
         self.create_subscription(String, '/stack_sequence', self.seq_cb, 10, callback_group=self.cb_group)
         self.create_subscription(String, '/robot_command', self.cmd_cb, 10, callback_group=self.cb_group)
+
+        # MoveIt & Gripper Service Clients (from RX200MoveItActionClient)
+        self.ee_cli = self.create_client(MoveCommand, 'move_command', callback_group=self.cb_group)
+        self.grip_cli = self.create_client(GripCommand, 'grip_command', callback_group=self.cb_group)
+        while not self.ee_cli.wait_for_service(timeout_sec=1.0) or not self.grip_cli.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('[Command Request] Waiting for move_command / grip_command services...')
 
         # Position Service Client
         self.move_cli = self.create_client(ClusterInfoArray, '/pc_filter/get_cluster_positions', callback_group=self.cb_group)
@@ -85,7 +92,39 @@ class ObjectDetection(Node):
             self.is_running = False
             print('STOP command received')
 
-    
+    # ========== Move & Grip Helpers ==========
+    def move_arm(self, x, y, z):
+        if not self.is_running:
+            return False
+        req = MoveCommand.Request()
+        req.goal = [float(x), float(y), float(z)]
+        future = self.ee_cli.call_async(req)
+        while not future.done() and self.is_running:
+            pass
+        return future.done() and future.result().status == 1
+
+    def set_gripper(self, open_grip: bool):
+        if not self.is_running:
+            return False
+        req = GripCommand.Request()
+        req.grip = open_grip
+        future = self.grip_cli.call_async(req)
+        while not future.done() and self.is_running:
+            pass
+        return future.done() and future.result().status == 1
+   
+    # ========== Color Helper ==========
+    def get_color_name(self, c):
+        r, g, b = float(c.r), float(c.g), float(c.b)
+        if max(r, g, b) <= 1.0:
+            r, g, b = r * 255.0, g * 255.0, b * 255.0
+        if b > r and b > g:
+            return 'blue'
+        if r > 150 and g > 150 and b < 120:
+            return 'yellow'
+        if r > g and r > b:
+            return 'red'
+        return 'unknown'
 
     # ========== Move Command ==========
     def get_pos(self):
@@ -119,6 +158,23 @@ class ObjectDetection(Node):
 
         new_pos = homogeneous @ p
         return new_pos[:3]
+
+    # ========== Pick & Stack Helper ==========
+    def pick_and_place(self, pick_xyz, place_xyz):
+        hover_offset = 0.08  # 8 cm vertical clearance
+
+        # 1. Open gripper, hover above target, descend, grasp, and lift
+        self.set_gripper(True)
+        self.move_arm(pick_xyz[0], pick_xyz[1], pick_xyz[2] + hover_offset)
+        self.move_arm(pick_xyz[0], pick_xyz[1], pick_xyz[2])
+        self.set_gripper(False)
+        self.move_arm(pick_xyz[0], pick_xyz[1], pick_xyz[2] + hover_offset)
+
+        # 2. Hover above stack location, descend, release, and lift
+        self.move_arm(place_xyz[0], place_xyz[1], place_xyz[2] + hover_offset)
+        self.move_arm(place_xyz[0], place_xyz[1], place_xyz[2])
+        self.set_gripper(True)
+        self.move_arm(place_xyz[0], place_xyz[1], place_xyz[2] + hover_offset)
 
     # ========== Main Control Node ==========
     def control(self):
