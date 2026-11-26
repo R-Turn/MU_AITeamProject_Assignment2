@@ -161,7 +161,7 @@ class ObjectDetection(Node):
 
     # ========== Pick & Stack Helper ==========
     def pick_and_place(self, pick_xyz, place_xyz):
-        hover_offset = 0.08  # 8 cm vertical clearance
+        hover_offset = 0.08  # 8 cm not really sure yet
 
         # 1. Open gripper, hover above target, descend, grasp, and lift
         self.set_gripper(True)
@@ -204,7 +204,7 @@ class ObjectDetection(Node):
             cubes[color] = self.pos_transform(point, transform)
             print(f'[{color.upper()}] base_link: {cubes[color]}')
 
-        cube_height = 0.04
+        cube_height = 0.04 #need to measure the cube size 
 
         # 4. Grab second block & place on first block
         if len(self.stack_order) >= 2 and self.is_running:
