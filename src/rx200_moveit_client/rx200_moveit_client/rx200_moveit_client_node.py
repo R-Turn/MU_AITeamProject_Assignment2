@@ -56,7 +56,7 @@ class RX200MoveItActionClient(Node):
 
 
     # ========== EE Position ==========
-    def send_ee_pose(self, x, y, z, w=1.0):
+    def send_ee_pose(self, x, y, z, pitch=1.57):
         p = PoseStamped()
         p.header.frame_id = self.base_link
         p.pose.position.x = x
@@ -65,10 +65,12 @@ class RX200MoveItActionClient(Node):
 
         # Yaw for y axis travel with flat gripper
         yaw = np.arctan2(y, x)
-        qz = np.sin(yaw/2)
-        qw = np.cos(yaw/2)
+        #qz = np.sin(yaw/2)
+        #qw = np.cos(yaw/2)
+        cos_yaw, sin_yaw = np.cos(yaw * 0,5), np.sin(yaw * 0.5)
+        cos_pitch, sin_pitch = np.cos(pitch * 0.5), np.sin(pitch * 0.5)
 
-        p.pose.orientation = Quaternion(x=0.0, y=0.0, z=qz, w=qw)
+        p.pose.orientation = Quaternion(x=-sin_yaw * sin_pitch , y=cos_yaw * sin_pitch, z=sin_yaw * cos_pitch, w=cos_yaw * cos_pitch)
 
         # moveit action request
         req = MotionPlanRequest()
