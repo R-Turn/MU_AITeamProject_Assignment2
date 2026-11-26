@@ -6,16 +6,10 @@ import rclpy
 from rclpy.node import Node
 from rclpy.duration import Duration
 from rclpy.time import Time
-<<<<<<< HEAD
 from rclpy.callback_groups import ReentrantCallbackGroup
 from rclpy.executors import MultiThreadedExecutor
 
 from std_msgs.msg import String
-=======
-
-from std_msgs.msg import String
-
->>>>>>> a522bc96b7ae0a9b5a6063c3fd07d37b0a7928a1
 import numpy as np
 from interbotix_perception_msgs.srv import ClusterInfoArray
 import tf2_ros
@@ -23,7 +17,6 @@ import tf2_ros
 from rclpy.action import ActionClient
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import MotionPlanRequest, Constraints, JointConstraint
-
 
 
 # ========================================
@@ -50,7 +43,6 @@ class ObjectDetection(Node):
         self.tf2_buffer = tf2_ros.Buffer()
         self.tf2_listener = tf2_ros.TransformListener(self.tf2_buffer, self)
 
-<<<<<<< HEAD
         # MoveIt Action Client & Initial Capture Pose
         self.look_cli = ActionClient(self, MoveGroup, '/move_action', callback_group=self.cb_group)
         self.look_cli.wait_for_server()
@@ -74,10 +66,6 @@ class ObjectDetection(Node):
             for n, p in joints
         ]))
         self.look_cli.send_goal_async(goal)
-=======
-        self.get_logger().info('[Object Detection] Command Client Initialized')
-
->>>>>>> a522bc96b7ae0a9b5a6063c3fd07d37b0a7928a1
 
     # ========== GUI Callbacks ==========
     def seq_cb(self, msg):
@@ -87,36 +75,23 @@ class ObjectDetection(Node):
     def cmd_cb(self, msg):
         cmd = msg.data.strip().lower()
         if cmd == 'start':
-<<<<<<< HEAD
             if not self.stack_order:
                 self.get_logger().warn('[GUI] Select stacking order first!')
                 return
             if not self.is_running:
                 self.is_running = True
                 threading.Thread(target=self.control, daemon=True).start()
-=======
-            self.is_running = True
-
-            # get sequence order?
-            # execture control node
-            
->>>>>>> a522bc96b7ae0a9b5a6063c3fd07d37b0a7928a1
         elif cmd == 'stop':
             self.is_running = False
             print('STOP command received')
 
+    
 
     # ========== Move Command ==========
     def get_pos(self):
-        '''
-        Get List of Point Cloud objects from camera (positions in camera ref frame)
-        Input: N/A
-        Output: List Of Cluster Objects
-        '''
         request = ClusterInfoArray.Request()
         return self.move_cli.call_async(request)
 
-<<<<<<< HEAD
     # ========== Get Transform ==========
     def get_transform(self):
         for count in range(5):
@@ -192,70 +167,7 @@ class ObjectDetection(Node):
         self.go_to_initial_pose()
         self.is_running = False
         self.get_logger().info('[Object Detection] Stacking sequence complete!')
-=======
 
-    # ========== Get Transform ==========
-    def get_transform(self):
-        '''
-        Obtain transfrom from camera to base frame (If Availible)
-        Input: N/A
-        Output: if found: tf2 Transform object (Translation & Rotation Quarternion)
-                if error: -1
-        '''
-        # Attempt to cycle buffer
-        for count in range(5):
-            can_transfrom = self.tf2_buffer.can_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=1.0))
-            if (not can_transfrom) and (count == 4):
-                self.get_logger().error('[Object Detection] Transform not obtained')
-                return -1
-
-        return self.tf2_buffer.lookup_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=5.0))
->>>>>>> a522bc96b7ae0a9b5a6063c3fd07d37b0a7928a1
-
-
-    # ========== Transform position ==========
-    def pos_transform(self, point, transform):
-        '''
-        Take object positon and convert to new frame using transform
-        Input: Point-List[x,y,z], transform-tf2 transform object
-        Output: List Of Cluster Objects
-        '''
-        t = transform.transform.translation
-        r = transform.transform.rotation
-        tx, ty, tz = t.x, t.y, t.z
-        rx, ry, rz, rw = r.x, r.y, r.z, r.w
-
-        p = np.array(point)
-        p = np.append(p, 1)
-
-        # Convert Quaternion + Translation to homogeneous transform (for matrix multiplication)
-        homogeneous = np.array([[1-2*(ry**2 + rz**2), 2*(rx*ry - rw*rz), 2*(rx*rz + rw*ry), tx],
-                                [2*(rx*ry + rw*rz), 1-2*(rx**2 + rz**2), 2*(ry*rz - rw*rx), ty],
-                                [2*(rx*rz - rw*ry), 2*(ry*rz + rw*rx), 1-2*(rx**2 + ry**2), tz],
-                                [0,                  0,                  0,                  1]])
-
-        new_pos = homogeneous @ p
-        new_pos = new_pos[:3]
-
-        return new_pos
-
-
-    def control(self):
-        '''
-        Main Control Node for object detection and Pick n Place
-        Input: 
-        Output:
-        '''
-        
-        # Move to capture pose
-        # get objects positon
-        # get transform
-        # transform object positions
-        # grab second block
-        # place on first block
-        # grab thrid block
-        # place on second block
-        pass
 
 # ========================================
 #                   Main
@@ -263,7 +175,6 @@ class ObjectDetection(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = ObjectDetection()
-<<<<<<< HEAD
     executor = MultiThreadedExecutor()
     executor.add_node(node)
     try:
@@ -271,34 +182,7 @@ def main(args=None):
     finally:
         node.destroy_node()
         rclpy.shutdown()
-=======
 
-    # !!!temp
-    future = node.get_pos()
-    rclpy.spin_until_future_complete(node, future)
-    reseponse = future.result()
-    result = reseponse.clusters
-
-    if len(result) == 0:
-        node.get_logger().error('[Object Detection] No Objects Detected')
-
-    print(type(result[0]))
-    for items in result:
-        print(f'\nObject #{result.index(items)}:')
-        print(f'a) position [x, y, z]: [{items.position.x}, {items.position.y}, {items.position.z}]', )
-        print('b) color: ', items.color)
-        print('b) num_points: ', items.num_points)
-
-    transform = node.get_transform()
-
-    for object in result:
-        point = [object.position.x, object.position.y, object.position.z]
-        new_pos = node.pos_transform(point, transform)
-        print(new_pos)
-
-
-    rclpy.shutdown()
->>>>>>> a522bc96b7ae0a9b5a6063c3fd07d37b0a7928a1
 
 if __name__ == '__main__':
     main()
