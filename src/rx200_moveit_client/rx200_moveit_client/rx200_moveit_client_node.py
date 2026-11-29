@@ -46,31 +46,27 @@ class RX200MoveItActionClient(Node):
         self.base_link = "rx200/base_link"
         self.gripper_joint = 'left_finger'
 
-        # initial position !!! moved to send_pose node
-        # move_goal = self.send_ee_pose(0.3, 0.0, 0.3)
-        # grip_goal = self.send_gr_pose(True)
-        # self._client.send_goal_async(move_goal, self._feedback_cb)
-        # self._client.send_goal_async(grip_goal, self._feedback_cb)
-
         self.get_logger().info('[Action Client] RX200 MoveIt Client Initialised')
 
 
     # ========== EE Position ==========
-    def send_ee_pose(self, x, y, z, pitch=1.57):
+    def send_ee_pose(self, x, y, z):
         p = PoseStamped()
         p.header.frame_id = self.base_link
         p.pose.position.x = x
         p.pose.position.y = y
         p.pose.position.z = z 
 
-        # Yaw for y axis travel with flat gripper
         yaw = np.arctan2(y, x)
-        #qz = np.sin(yaw/2)
-        #qw = np.cos(yaw/2)
-        cos_yaw, sin_yaw = np.cos(yaw * 0,5), np.sin(yaw * 0.5)
-        cos_pitch, sin_pitch = np.cos(pitch * 0.5), np.sin(pitch * 0.5)
+        pitch = np.arctan2(x, z)
+        cos_yaw, sin_yaw = np.cos(yaw/2), np.sin(yaw/2)
+        cos_pitch, sin_pitch = np.cos(pitch/2), np.sin(pitch/2)
+        qx = -sin_yaw * sin_pitch
+        qy = cos_yaw * sin_pitch
+        qz = sin_yaw * cos_pitch
+        qw = cos_yaw * cos_pitch
 
-        p.pose.orientation = Quaternion(x=-sin_yaw * sin_pitch , y=cos_yaw * sin_pitch, z=sin_yaw * cos_pitch, w=cos_yaw * cos_pitch)
+        p.pose.orientation = Quaternion(x=qx, y=qy, z=qz, w=qw)
 
         # moveit action request
         req = MotionPlanRequest()
@@ -79,7 +75,6 @@ class RX200MoveItActionClient(Node):
         req.max_acceleration_scaling_factor = 0.2
         req.allowed_planning_time = 5.0
         req.num_planning_attempts = 15
-
 
         # position tolerence
         pc = PositionConstraint()
@@ -114,10 +109,6 @@ class RX200MoveItActionClient(Node):
         goal.planning_options.replan = True
         goal.planning_options.look_around = False
 
-        # !!! Deprecated
-        #future = self._client.send_goal_async(goal, self._feedback_cb)
-        #future.add_done_callback(self._goal_response_cb)
-
         return goal
 
     # ========== Gripper Actuation ==========
@@ -144,10 +135,6 @@ class RX200MoveItActionClient(Node):
         goal = MoveGroup.Goal()
         goal.request = req
         goal.planning_options.plan_only = False
-
-        # !!! Deprecated
-        #future = self._client.send_goal_async(goal)
-        #future.add_done_callback(self._goal_response_cb)
 
         return goal
 
