@@ -39,7 +39,7 @@ def launch_setup(context, *args, **kwargs):
     use_rviz_launch_arg = LaunchConfiguration('use_rviz')
     rvizconfig_launch_arg = LaunchConfiguration('rvizconfig')
 
-
+    # Robot Control Inputs
     rx200_launch = IncludeLaunchDescription(
             PythonLaunchDescriptionSource(
                 os.path.join(get_package_share_directory('interbotix_xsarm_moveit'),
@@ -53,7 +53,7 @@ def launch_setup(context, *args, **kwargs):
             }.items()
         )
 
-
+    # Camea Inputs
     rs_camera_launch_include = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
             PathJoinSubstitution([
@@ -73,7 +73,7 @@ def launch_setup(context, *args, **kwargs):
         }.items()
     )
 
-
+    # Point Cloud Inputs
     pc_filter_launch_include = IncludeLaunchDescription(
         PythonLaunchDescriptionSource([
             PathJoinSubstitution([
@@ -91,7 +91,7 @@ def launch_setup(context, *args, **kwargs):
         }.items(),
     )
 
-
+    # Perception Node
     xsarm_perception_rviz2_node = Node(
         package='rviz2',
         executable='rviz2',
@@ -104,33 +104,29 @@ def launch_setup(context, *args, **kwargs):
         condition=IfCondition(use_rviz_launch_arg.perform(context)),
     )
 
-
+    # Camera Transform Node
     gripper_camera_tf = Node(
             package='tf2_ros',
             executable='static_transform_publisher',
             name='gripper_to_camera_tf',
             arguments=[
-                '--x', '-0.005', '--y', '-0.005', '--z', '0.115',
+                '--x', '-0.005', '--y', '0.0', '--z', '0.115',
                 '--yaw', '0.0', '--pitch', '0.0', '--roll', '0.0',
                 '--frame-id', 'rx200/gripper_link',
                 '--child-frame-id', 'camera_link'
             ]
         )
-    # GUI part
     
+    # GUI Node
     cube_gui_node = Node(
             package='object_detection',
             executable='cube_gui',
             name='cube_control_gui',
             output='screen'
     )
-    #'--x', '0.02', '--y', '0.035', '--z', '0.1',
-    #                '--yaw', '0.0', '--pitch', '0.78', '--roll', '0.0',
-    #                '--frame-id', 'rx200/gripper_link',
-    #                '--child-frame-id', 'camera_link'
 
 
-    # Moveit action client node launch
+    # Moveit action client Node
     moveit_client = Node(
             package='rx200_moveit_client',
             executable='rx200_moveit_control',
@@ -281,8 +277,8 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'filter_params',
             default_value=PathJoinSubstitution([
-                FindPackageShare('interbotix_xsarm_perception'),
-                'config',
+                os.getcwd(),
+                'src/moveit_launch/config',
                 'filter_params.yaml'
             ]),
             description=(
@@ -305,7 +301,7 @@ def generate_launch_description():
     declared_arguments.append(
         DeclareLaunchArgument(
             'enable_pipeline',
-            default_value=LaunchConfiguration('use_pointcloud_tuner_gui'),
+            default_value='true',
             choices=('true', 'false'),
             description=(
                 'whether to enable the perception pipeline filters to run continuously; to save '
