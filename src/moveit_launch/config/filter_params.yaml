@@ -12,5 +12,5 @@
     x_filter_min: -0.25
     y_filter_max: 0.25
     y_filter_min: -0.25
-    z_filter_max: 0.4
+    z_filter_max: 0.51
     z_filter_min: 0.2

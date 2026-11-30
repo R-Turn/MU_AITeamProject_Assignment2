@@ -38,7 +38,7 @@ class ObjectDetection(Node):
         self.stack_order = []
         self.is_running = False
         self.create_subscription(String, '/stack_sequence', self.seq_cb, 10, callback_group=self.cb_group)
-        self.create_subscription(String, '/robot_command', self.cmd_cb, 10, callback_group=self.cb_group)
+        self.create_subscription(String, '/robot_command', self.cmd_cb, 10 ,callback_group=self.cb_group)
 
         # Position Service to Action Client
         self.move_cli = self.create_client(MoveCommand, 'move_command') 
@@ -51,7 +51,7 @@ class ObjectDetection(Node):
             self.get_logger().info('[Command Request] GripCommand service not available, waiting again...')
 
         # Clusters Position Service Client
-        self.pos_cli = self.create_client(ClusterInfoArray, '/pc_filter/get_cluster_positions', callback_group=self.cb_group)
+        self.pos_cli = self.create_client(ClusterInfoArray, '/pc_filter/get_cluster_positions')
         while not self.pos_cli.wait_for_service(timeout_sec=1.0):
             self.get_logger().info('[Command Request] Object detection service not available, waiting again...')
 
@@ -84,28 +84,36 @@ class ObjectDetection(Node):
     def cmd_cb(self, msg):
         cmd = msg.data.strip().lower()
         if cmd == 'start':
+            print('Start command received')
             if not self.stack_order:
                 self.get_logger().warn('[GUI] Select stacking order first!')
                 return
             if not self.is_running:
                 self.is_running = True
-                threading.Thread(target=self.control, daemon=True).start()
+                response = self.control()
+                if response == -1:
+                    self.is_running = False
+                    future = self.move_command([0.3, 0.0, 0.3])
+                    rclpy.spin_until_future_complete(self, future)
+
         elif cmd == 'stop':
             self.is_running = False
             print('STOP command received')
+            # Send return home if failure
+            future = self.move_command([0.3, 0.0, 0.3])
+            rclpy.spin_until_future_complete(self, future)
 
     # ========== Color Helper ==========
-    def get_color_name(self, c):
-        r, g, b = float(c.r), float(c.g), float(c.b)
-        if max(r, g, b) <= 1.0:
-            r, g, b = r * 255.0, g * 255.0, b * 255.0
-        if b > r and b > g:
-            return 'blue'
-        if r > 150 and g > 150 and b < 120:
-            return 'yellow'
-        if r > g and r > b:
-            return 'red'
-        return 'unknown'
+    def colour_class(self, colour):
+            r, g, b = colour.r, colour.g, colour.b
+            if r > b+g:
+                return 'red'
+            elif b*2 > r+g:
+                return 'blue'
+            elif r+g > b*2:
+                return 'yellow'
+            else:
+                return -1
 
     # ========================================
     #           Get Cluster Postions
@@ -169,10 +177,12 @@ class ObjectDetection(Node):
 
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        seq = [['move', 0.3, 0.0, 0.3]]
+        seq = [['move', 0.3, 0.0, 0.2]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
+        if response == -1:
+            return -1
 
         # ========== Get Cluster Postions ==========
         future = self.get_pos()
@@ -186,47 +196,38 @@ class ObjectDetection(Node):
         # ========== Get Transform ==========
         transform = self.get_transform()
         if transform == -1:
+            self.get_logger().error('[Object Detection] Transform Not Obtained')
             return -1
 
         # ========== Transform Postions ==========
         objects = []
         for items in result:
             pos = [items.position.x, items.position.y, items.position.z]
-            print(f'\nObject #{result.index(items)}:')
-            print(f'a) position [x, y, z]: {pos}', )
-            print('b) color: ', items.color)
-            print('b) num_points: ', items.num_points)
-            # Calculate new postion
             new_pos = self.pos_transform(pos, transform)
-            objects.append(new_pos, items.color, items.num_points)
-            print(f'a) new position [x, y, z]: [{new_pos[0]}, {new_pos[1]}, {new_pos[2]}]', )
+            colour = self.colour_class(items.color)
+            objects.append([new_pos, colour, items.num_points])
 
-        #cubes = {}
-        #for item in result:
-        #    color = self.get_color_name(item.color)
-        #    point = [item.position.x, item.position.y, item.position.z]
-        #    cubes[color] = self.pos_transform(point, transform)
-        #    print(f'[{color.upper()}] base_link: {cubes[color]}')
+            print(f'\nObject #{result.index(items)}:')
+            print(f'a) Cam Pos [x, y, z]: {pos}', )
+            print(f'a) Base Pos [x, y, z]: [{new_pos[0]}, {new_pos[1]}, {new_pos[2]}]')
+            print('b) rgb: ', items.color)
+            print('b) colour: ', colour)
+            print('b) num_points: ', items.num_points)
+            
 
-        #cube_height = 0.04 #need to measure the cube size 
+        # ========== Get cv colour / orientation ==========
 
-        #Grab second block & place on first block
-        #if len(self.stack_order) >= 2 and self.is_running:
-        #    base_c, second_c = self.stack_order[0], self.stack_order[1]
-        #    if base_c in cubes and second_c in cubes:
-        #        target = [cubes[base_c][0], cubes[base_c][1], cubes[base_c][2] + cube_height]
-        #        print(f'Pick {second_c} at {cubes[second_c]} -> Place on {base_c} at {target}')
 
-        #Grab third block & place on second block
-        #if len(self.stack_order) >= 3 and self.is_running:
-        #    base_c, third_c = self.stack_order[0], self.stack_order[2]
-        #    if base_c in cubes and third_c in cubes:
-        #        target = [cubes[base_c][0], cubes[base_c][1], cubes[base_c][2] + (2 * cube_height)]
-        #        print(f'Pick {third_c} at {cubes[third_c]} -> Place on {second_c} at {target}')
+        # ========== Pickup Second Block ==========
 
-        #self.go_to_initial_pose()
-        #self.is_running = False
-        #self.get_logger().info('[Object Detection] Stacking sequence complete!')
+
+        # ========== Place Second Block ==========
+
+
+        # ========== Pickup Thrid Block ==========
+
+
+        # ========== Place Third Block ==========
 
 
 
@@ -283,8 +284,7 @@ def movement_seq(node, seq):
 def main(args=None):
     rclpy.init(args=args)
     node = ObjectDetection()
-    
-    node.control()
+    rclpy.spin(node)
     
     node.destroy_node()
     rclpy.shutdown()
