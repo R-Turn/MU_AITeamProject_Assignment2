@@ -26,7 +26,7 @@ setup(
         'console_scripts': [
             'object_detection = object_detection.object_detection_node:main',
             'cube_gui = object_detection.cube_gui_node:main', 
-
+            'camera_cuh = object_detection.opencv_colour_and_orientation:main'
 
         
         ],
