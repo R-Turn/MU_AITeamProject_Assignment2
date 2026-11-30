@@ -20,6 +20,11 @@ from moveit_msgs.msg import MotionPlanRequest, Constraints, JointConstraint
 
 from custom_interfaces.srv import MoveCommand, GripCommand
 
+import numpy as np
+import cv2 as cv
+
+
+
 # ========================================
 #                   Class
 # ========================================
@@ -35,45 +40,42 @@ class ObjectDetection(Node):
         self.create_subscription(String, '/stack_sequence', self.seq_cb, 10, callback_group=self.cb_group)
         self.create_subscription(String, '/robot_command', self.cmd_cb, 10, callback_group=self.cb_group)
 
-        # MoveIt & Gripper Service Clients (from RX200MoveItActionClient)
-        self.ee_cli = self.create_client(MoveCommand, 'move_command', callback_group=self.cb_group)
-        self.grip_cli = self.create_client(GripCommand, 'grip_command', callback_group=self.cb_group)
-        while not self.ee_cli.wait_for_service(timeout_sec=1.0) or not self.grip_cli.wait_for_service(timeout_sec=1.0):
-            self.get_logger().info('[Command Request] Waiting for move_command / grip_command services...')
-
-        # Position Service Client
-        self.move_cli = self.create_client(ClusterInfoArray, '/pc_filter/get_cluster_positions', callback_group=self.cb_group)
+        # Position Service to Action Client
+        self.move_cli = self.create_client(MoveCommand, 'move_command') 
         while not self.move_cli.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('[Command Request] MoveCommand service not available, waiting again...')
+
+        # Gripper Service to Action Client
+        self.grip_cli = self.create_client(GripCommand, 'grip_command')
+        while not self.grip_cli.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('[Command Request] GripCommand service not available, waiting again...')
+
+        # Clusters Position Service Client
+        self.pos_cli = self.create_client(ClusterInfoArray, '/pc_filter/get_cluster_positions', callback_group=self.cb_group)
+        while not self.pos_cli.wait_for_service(timeout_sec=1.0):
             self.get_logger().info('[Command Request] Object detection service not available, waiting again...')
 
-        # tf2
+        # TF2 transform (for camera)
         self.tf2_buffer = tf2_ros.Buffer()
         self.tf2_listener = tf2_ros.TransformListener(self.tf2_buffer, self)
 
-        # MoveIt Action Client & Initial Capture Pose
-        self.look_cli = ActionClient(self, MoveGroup, '/move_action', callback_group=self.cb_group)
-        self.look_cli.wait_for_server()
-        self.go_to_initial_pose()
 
         self.get_logger().info('[Object Detection] Command Client Initialized')
 
-    # ========== Initial Capture Pose ==========
-    def go_to_initial_pose(self):
-        # RX200 joints: [waist, shoulder, elbow, wrist_angle (1.57 rad = 90 deg down), wrist_rotate]
-        joints = [('waist', 0.0), ('shoulder', -0.45), ('elbow', 0.35), ('wrist_angle', 1.57), ('wrist_rotate', 0.0)]
+    # ========== Move Command ==========
+    def move_command(self, goal_pose):
+        request = MoveCommand.Request()
+        request.goal = goal_pose
+        # Send Position Request
+        return self.move_cli.call_async(request)
 
-        goal = MoveGroup.Goal(request=MotionPlanRequest(
-            group_name='interbotix_arm',
-            max_velocity_scaling_factor=0.4,
-            max_acceleration_scaling_factor=0.2,
-            allowed_planning_time=5.0,
-        ))
-        goal.request.goal_constraints.append(Constraints(joint_constraints=[
-            JointConstraint(joint_name=n, position=p, tolerance_above=0.01, tolerance_below=0.01, weight=1.0)
-            for n, p in joints
-        ]))
-        self.look_cli.send_goal_async(goal)
-
+    # ========== Grip Command ==========
+    def grip_command(self, grip_state):
+        request = GripCommand.Request()
+        request.grip = grip_state
+        # Send Gripper Request
+        return self.grip_cli.call_async(request)
+    
     # ========== GUI Callbacks ==========
     def seq_cb(self, msg):
         self.stack_order = [c.strip().lower() for c in msg.data.split(',') if c.strip()]
@@ -92,27 +94,6 @@ class ObjectDetection(Node):
             self.is_running = False
             print('STOP command received')
 
-    # ========== Move & Grip Helpers ==========
-    def move_arm(self, x, y, z):
-        if not self.is_running:
-            return False
-        req = MoveCommand.Request()
-        req.goal = [float(x), float(y), float(z)]
-        future = self.ee_cli.call_async(req)
-        while not future.done() and self.is_running:
-            pass
-        return future.done() and future.result().status == 1
-
-    def set_gripper(self, open_grip: bool):
-        if not self.is_running:
-            return False
-        req = GripCommand.Request()
-        req.grip = open_grip
-        future = self.grip_cli.call_async(req)
-        while not future.done() and self.is_running:
-            pass
-        return future.done() and future.result().status == 1
-   
     # ========== Color Helper ==========
     def get_color_name(self, c):
         r, g, b = float(c.r), float(c.g), float(c.b)
@@ -126,13 +107,27 @@ class ObjectDetection(Node):
             return 'red'
         return 'unknown'
 
-    # ========== Move Command ==========
+    # ========================================
+    #           Get Cluster Postions
+    # ========================================
     def get_pos(self):
+        '''
+        Get point cloud objects (positoins, colours, number of points).
+        Inputs: N/A
+        Outputs: list of cluster objects.
+        '''
         request = ClusterInfoArray.Request()
-        return self.move_cli.call_async(request)
+        return self.pos_cli.call_async(request)
 
-    # ========== Get Transform ==========
+    # ========================================
+    #        Get Cam to Base Transform
+    # ========================================
     def get_transform(self):
+        '''
+        Get transform form camera to base (for cluster position conversion).
+        Inputs: N/A
+        Outputs: camera to base transform.
+        '''
         for count in range(5):
             can_transfrom = self.tf2_buffer.can_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=1.0))
             if (not can_transfrom) and (count == 4):
@@ -141,8 +136,15 @@ class ObjectDetection(Node):
 
         return self.tf2_buffer.lookup_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=5.0))
 
-    # ========== Transform position ==========
+    # ========================================
+    #         Get Transformed Postions
+    # ========================================
     def pos_transform(self, point, transform):
+        '''
+        Convert object postion to new frame
+        Inputs: object point, transform
+        Outputs: new point
+        '''
         t = transform.transform.translation
         r = transform.transform.rotation
         tx, ty, tz = t.x, t.y, t.z
@@ -151,6 +153,7 @@ class ObjectDetection(Node):
         p = np.array(point)
         p = np.append(p, 1)
 
+        # Convert Translation and Quaternion to homogenous matrix
         homogeneous = np.array([[1-2*(ry**2 + rz**2), 2*(rx*ry - rw*rz), 2*(rx*rz + rw*ry), tx],
                                 [2*(rx*ry + rw*rz), 1-2*(rx**2 + rz**2), 2*(ry*rz - rw*rx), ty],
                                 [2*(rx*rz - rw*ry), 2*(ry*rz + rw*rx), 1-2*(rx**2 + ry**2), tz],
@@ -159,70 +162,119 @@ class ObjectDetection(Node):
         new_pos = homogeneous @ p
         return new_pos[:3]
 
-    # ========== Pick & Stack Helper ==========
-    def pick_and_place(self, pick_xyz, place_xyz):
-        hover_offset = 0.08  # 8 cm not really sure yet
-
-        # 1. Open gripper, hover above target, descend, grasp, and lift
-        self.set_gripper(True)
-        self.move_arm(pick_xyz[0], pick_xyz[1], pick_xyz[2] + hover_offset)
-        self.move_arm(pick_xyz[0], pick_xyz[1], pick_xyz[2])
-        self.set_gripper(False)
-        self.move_arm(pick_xyz[0], pick_xyz[1], pick_xyz[2] + hover_offset)
-
-        # 2. Hover above stack location, descend, release, and lift
-        self.move_arm(place_xyz[0], place_xyz[1], place_xyz[2] + hover_offset)
-        self.move_arm(place_xyz[0], place_xyz[1], place_xyz[2])
-        self.set_gripper(True)
-        self.move_arm(place_xyz[0], place_xyz[1], place_xyz[2] + hover_offset)
-
-    # ========== Main Control Node ==========
+    # ========================================
+    #           Main Control Node
+    # ========================================
     def control(self):
-        # 1. Get object positions
+
+        # ========== Move Command ==========
+        self.get_logger().info('[Object Detection] Moving to Capture Postion')
+        seq = [['move', 0.3, 0.0, 0.3]]
+
+        # Move overhead (for capture)
+        response = movement_seq(self, seq)
+
+        # ========== Get Cluster Postions ==========
         future = self.get_pos()
-        while not future.done() and self.is_running:
-            pass
-        if not self.is_running:
-            return
+        rclpy.spin_until_future_complete(self, future)
 
         result = future.result().clusters
-        if not result:
+        if len(result) == 0:
             self.get_logger().error('[Object Detection] No Objects Detected')
-            self.is_running = False
-            return
+            return -1
 
-        # 2. Get transform & 3. Transform object positions
+        # ========== Get Transform ==========
         transform = self.get_transform()
         if transform == -1:
-            self.is_running = False
-            return
+            return -1
 
-        cubes = {}
-        for item in result:
-            color = self.get_color_name(item.color)
-            point = [item.position.x, item.position.y, item.position.z]
-            cubes[color] = self.pos_transform(point, transform)
-            print(f'[{color.upper()}] base_link: {cubes[color]}')
+        # ========== Transform Postions ==========
+        objects = []
+        for items in result:
+            pos = [items.position.x, items.position.y, items.position.z]
+            print(f'\nObject #{result.index(items)}:')
+            print(f'a) position [x, y, z]: {pos}', )
+            print('b) color: ', items.color)
+            print('b) num_points: ', items.num_points)
+            # Calculate new postion
+            new_pos = self.pos_transform(pos, transform)
+            objects.append(new_pos, items.color, items.num_points)
+            print(f'a) new position [x, y, z]: [{new_pos[0]}, {new_pos[1]}, {new_pos[2]}]', )
 
-        cube_height = 0.04 #need to measure the cube size 
+        #cubes = {}
+        #for item in result:
+        #    color = self.get_color_name(item.color)
+        #    point = [item.position.x, item.position.y, item.position.z]
+        #    cubes[color] = self.pos_transform(point, transform)
+        #    print(f'[{color.upper()}] base_link: {cubes[color]}')
 
-        # 4. Grab second block & place on first block
-        if len(self.stack_order) >= 2 and self.is_running:
-            base_c, second_c = self.stack_order[0], self.stack_order[1]
-            if base_c in cubes and second_c in cubes:
-                target = [cubes[base_c][0], cubes[base_c][1], cubes[base_c][2] + cube_height]
-                print(f'Pick {second_c} at {cubes[second_c]} -> Place on {base_c} at {target}')
+        #cube_height = 0.04 #need to measure the cube size 
 
-        # 5. Grab third block & place on second block
-        if len(self.stack_order) >= 3 and self.is_running:
-            base_c, third_c = self.stack_order[0], self.stack_order[2]
-            if base_c in cubes and third_c in cubes:
-                target = [cubes[base_c][0], cubes[base_c][1], cubes[base_c][2] + (2 * cube_height)]
-                print(f'Pick {third_c} at {cubes[third_c]} -> Place on {second_c} at {target}')
+        #Grab second block & place on first block
+        #if len(self.stack_order) >= 2 and self.is_running:
+        #    base_c, second_c = self.stack_order[0], self.stack_order[1]
+        #    if base_c in cubes and second_c in cubes:
+        #        target = [cubes[base_c][0], cubes[base_c][1], cubes[base_c][2] + cube_height]
+        #        print(f'Pick {second_c} at {cubes[second_c]} -> Place on {base_c} at {target}')
 
-        self.go_to_initial_pose()
-        self.is_running = False
-        self.get_logger().info('[Object Detection] Stacking sequence complete!')
+        #Grab third block & place on second block
+        #if len(self.stack_order) >= 3 and self.is_running:
+        #    base_c, third_c = self.stack_order[0], self.stack_order[2]
+        #    if base_c in cubes and third_c in cubes:
+        #        target = [cubes[base_c][0], cubes[base_c][1], cubes[base_c][2] + (2 * cube_height)]
+        #        print(f'Pick {third_c} at {cubes[third_c]} -> Place on {second_c} at {target}')
+
+        #self.go_to_initial_pose()
+        #self.is_running = False
+        #self.get_logger().info('[Object Detection] Stacking sequence complete!')
+
+
+
+# ========================================
+#           Movement Sequencer
+# ========================================
+def movement_seq(node, seq):
+    # ========== Sequencer ==========
+    for i in range(len(seq)):
+        # Gripper Command Request
+        if seq[i][0] == 'grip':
+            grip_state = seq[i][1]
+            node.get_logger().info(f'[Command Request] Step {i+1} - {"Close" if grip_state == False else "Open"} Gripper')
+
+            future = node.grip_command(grip_state)
+            rclpy.spin_until_future_complete(node, future)
+            reseponse = future.result()
+            result = reseponse.status
+
+            # Action Client result not successful
+            if result != 1:
+                node.get_logger().info(f'[Command Request] Request Failed (Code: {result}, Exiting Sequence...)')
+                return -1
+
+            node.get_logger().info(f'[Command Request] Request Successful')
+
+        # Arm Command Request
+        elif seq[i][0] == 'move':
+            x = seq[i][1]
+            y = seq[i][2]
+            z = seq[i][3]
+            node.get_logger().info(f'[Command Request] Step {i+1} - Sending Goal: ({x}, {y}, {z})')
+
+            future = node.move_command([x, y, z])
+            rclpy.spin_until_future_complete(node, future)
+            reseponse = future.result()
+            result = reseponse.status
+
+            # Action Client result not successful
+            if result != 1:
+                node.get_logger().info(f'[Command Request] Request Failed (Code: {result}, Exiting...)')
+                return result
+
+            node.get_logger().info(f'[Command Request] Request Successful')
+
+    node.get_logger().info(f'[Command Request] Sequenced Completed Successfully.')
+    return 1
+
 
 
 # ========================================
@@ -231,13 +283,11 @@ class ObjectDetection(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = ObjectDetection()
-    executor = MultiThreadedExecutor()
-    executor.add_node(node)
-    try:
-        executor.spin()
-    finally:
-        node.destroy_node()
-        rclpy.shutdown()
+    
+    node.control()
+    
+    node.destroy_node()
+    rclpy.shutdown()
 
 
 if __name__ == '__main__':
