@@ -11,6 +11,7 @@ from moveit_msgs.action import MoveGroup
 from shape_msgs.msg import SolidPrimitive
 
 from geometry_msgs.msg import PoseStamped, Quaternion
+from tf_transformations import quaternion_from_euler
 
 from custom_interfaces.srv import MoveCommand, GripCommand
 
@@ -50,23 +51,16 @@ class RX200MoveItActionClient(Node):
 
 
     # ========== EE Position ==========
-    def send_ee_pose(self, x, y, z):
+    def send_ee_pose(self, x, y, z, yaw):
         p = PoseStamped()
         p.header.frame_id = self.base_link
         p.pose.position.x = x
         p.pose.position.y = y
         p.pose.position.z = z 
 
-        yaw = np.arctan2(y, x)
-        pitch = np.arctan2(x, z)
-        cos_yaw, sin_yaw = np.cos(yaw/2), np.sin(yaw/2)
-        cos_pitch, sin_pitch = np.cos(pitch/2), np.sin(pitch/2)
-        qx = -sin_yaw * sin_pitch
-        qy = cos_yaw * sin_pitch
-        qz = sin_yaw * cos_pitch
-        qw = cos_yaw * cos_pitch
+        q = quaternion_from_euler(0, np.pi/2, np.deg2rad(yaw))
 
-        p.pose.orientation = Quaternion(x=qx, y=qy, z=qz, w=qw)
+        p.pose.orientation = Quaternion(x=q[0], y=q[1], z=q[2], w=q[3])
 
         # moveit action request
         req = MotionPlanRequest()
@@ -151,7 +145,7 @@ class RX200MoveItActionClient(Node):
         self.get_logger().info(f'[Action Client] goal: {request_goal}')
 
         # Request goal
-        moveit_goal = self.send_ee_pose(request_goal[0], request_goal[1], request_goal[2])
+        moveit_goal = self.send_ee_pose(request_goal[0], request_goal[1], request_goal[2], request_goal[3])
 
         # Send goal async (wait for future)
         handle_goal = await self._client.send_goal_async(moveit_goal, self._feedback_cb)
