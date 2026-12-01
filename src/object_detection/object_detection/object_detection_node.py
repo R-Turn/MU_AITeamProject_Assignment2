@@ -212,6 +212,7 @@ class ObjectDetection(Node):
         for items in result:
             pos = [items.position.x, items.position.y, items.position.z]
             new_pos = self.pos_transform(pos, transform)
+            new_pos[0] +=0.01
             colour = self.colour_class(items.color)
             objects.append([new_pos, colour, items.num_points])
 
@@ -224,19 +225,81 @@ class ObjectDetection(Node):
             
 
         # ========== Get cv colour / orientation ==========
+        rq = 0
+        yq = 0
+        bq = 0
 
+        # ========== Get stack positions ==========
+        #self.stack_order
+        pick_order = []
+
+        # Add cube pick positions in order of stacking
+        for cube in self.stack_order:
+            for ob_c in objects:
+                if ob_c[1] == cube:
+                    print(cube, ob_c[0])
+                    pick_order.append(ob_c[0])
+                    continue
+
+        c1, c2, c3 = pick_order[0], pick_order[1], pick_order[2]
+        p = [0, -0.2]
 
         # ========== Pickup & Place Second Block ==========
-        #seq = [['grip', False],
-        #       ['move', 0.3, 0.0, 0.2, 0],
-        #       ['move', 0.3, 0.0, 0.02, 0],
+        #seq = [['move', c2[0], c2[1], 0.15, 90, 0],
         #       ['grip', True],
-        #       ['move', 0.3, 0.0, 0.2, 0],
-        #       ['move', 0.2, 0.2, 0.2, 0],
-        #       ['move', 0.2, 0.2, 0.08, 0],
+        #       ['move', c2[0], c2[1], 0.02, 90, 0],
         #       ['grip', False],
-        #       ['move', 0.2, 0.2, 0.2, 0],
+        #       ['move', c2[0], c2[1], 0.15, 90, 0],
+        #       ['move', c1[0], c1[1], 0.15, 90, 0],
+        #       ['move', c1[0], c1[1], 0.06, 90, 0],
+        #       ['grip', True],
+        #       ['move', c1[0], c1[1], 0.2, 90, 0],
+        #       ['move', c3[0], c3[1], 0.2, 90, 0],
+        #       ['move', c3[0], c3[1], 0.02, 90, 0],
+        #       ['grip', False],
+        #       ['move', c1[0], c1[1], 0.22, 90, 0],
+        #       ['move', c1[0], c1[1], 0.1, 90, 0],
+        #       ['grip', True],
+        #       ['move', c1[0], c1[1], 0.22, 90, 0],
         #       ]
+
+        seq = [# Pnp 1
+               ['move', c1[0], c1[1], 0.15, 90, 0],
+               ['grip', True],
+               ['move', c1[0], c1[1], 0.02, 90, 0],
+               ['grip', False],
+               ['move', c1[0], c1[1], 0.15, 90, 0],
+               ['move', p[0], p[1], 0.15, 90, 0],
+               ['move', p[0], p[1], 0.02, 90, 0],
+               ['grip', True],
+               ['move', p[0], p[1], 0.15, 90, 0],
+               # Pnp 1
+               ['move', c2[0], c2[1], 0.15, 90, 0],
+               ['grip', True],
+               ['move', c2[0], c2[1], 0.02, 90, 0],
+               ['grip', False],
+               ['move', c2[0], c2[1], 0.15, 90, 0],
+               ['move', p[0], p[1], 0.15, 90, 0],
+               ['move', p[0], p[1], 0.02, 90, 0],
+               ['grip', True],
+               ['move', p[0], p[1], 0.15, 90, 0],
+               # Pnp 1
+               ['move', c3[0], c3[1], 0.15, 90, 0],
+               ['grip', True],
+               ['move', c3[0], c3[1], 0.02, 90, 0],
+               ['grip', False],
+               ['move', c3[0], c3[1], 0.15, 90, 0],
+               ['move', p[0], p[1], 0.15, 90, 0],
+               ['move', p[0], p[1], 0.02, 90, 0],
+               ['grip', True],
+               ['move', p[0], p[1], 0.15, 90, 0],
+               ]
+        
+        response = movement_seq(self, seq)
+        if response == -1:
+            return -1
+
+        return -1
 
 
         # ========== Pickup Thrid Block ==========

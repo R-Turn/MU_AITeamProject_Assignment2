@@ -65,8 +65,8 @@ class RX200MoveItActionClient(Node):
         # moveit action request
         req = MotionPlanRequest()
         req.group_name = self.arm_group
-        req.max_velocity_scaling_factor = 0.4
-        req.max_acceleration_scaling_factor = 0.2
+        req.max_velocity_scaling_factor = 0.2
+        req.max_acceleration_scaling_factor = 0.5
         req.allowed_planning_time = 5.0
         req.num_planning_attempts = 15
 
@@ -86,8 +86,8 @@ class RX200MoveItActionClient(Node):
         oc.header.frame_id = self.base_link
         oc.link_name = self.ee_link
         oc.orientation = p.pose.orientation
-        oc.absolute_x_axis_tolerance = 0.02
-        oc.absolute_y_axis_tolerance = 0.02
+        oc.absolute_x_axis_tolerance = 0.01
+        oc.absolute_y_axis_tolerance = 0.01
         oc.absolute_z_axis_tolerance = 0.01
         oc.weight = 1.0
 
@@ -116,7 +116,7 @@ class RX200MoveItActionClient(Node):
         jc = JointConstraint()
         jc.joint_name = self.gripper_joint
         jc.position = 0.6 if open else 0.0
-        jc.tolerance_above = 0.03
+        jc.tolerance_above = 0.034
         jc.tolerance_below = 0.01
         jc.weight = 1.0
 
