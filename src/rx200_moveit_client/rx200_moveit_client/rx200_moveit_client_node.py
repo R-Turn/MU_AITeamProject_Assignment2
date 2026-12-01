@@ -51,14 +51,14 @@ class RX200MoveItActionClient(Node):
 
 
     # ========== EE Position ==========
-    def send_ee_pose(self, x, y, z, yaw):
+    def send_ee_pose(self, x, y, z, pitch, yaw):
         p = PoseStamped()
         p.header.frame_id = self.base_link
         p.pose.position.x = x
         p.pose.position.y = y
         p.pose.position.z = z 
 
-        q = quaternion_from_euler(0, np.pi/2, np.deg2rad(yaw))
+        q = quaternion_from_euler(0, np.deg2rad(pitch), np.deg2rad(yaw))
 
         p.pose.orientation = Quaternion(x=q[0], y=q[1], z=q[2], w=q[3])
 
@@ -145,7 +145,7 @@ class RX200MoveItActionClient(Node):
         self.get_logger().info(f'[Action Client] goal: {request_goal}')
 
         # Request goal
-        moveit_goal = self.send_ee_pose(request_goal[0], request_goal[1], request_goal[2], request_goal[3])
+        moveit_goal = self.send_ee_pose(request_goal[0], request_goal[1], request_goal[2], request_goal[3], request_goal[4])
 
         # Send goal async (wait for future)
         handle_goal = await self._client.send_goal_async(moveit_goal, self._feedback_cb)

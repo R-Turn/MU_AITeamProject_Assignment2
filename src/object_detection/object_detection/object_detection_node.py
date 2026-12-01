@@ -59,8 +59,8 @@ class ObjectDetection(Node):
         self.tf2_buffer = tf2_ros.Buffer()
         self.tf2_listener = tf2_ros.TransformListener(self.tf2_buffer, self)
 
-
         self.get_logger().info('[Object Detection] Command Client Initialized')
+
 
     # ========== Move Command ==========
     def move_command(self, goal_pose):
@@ -69,12 +69,14 @@ class ObjectDetection(Node):
         # Send Position Request
         return self.move_cli.call_async(request)
 
+
     # ========== Grip Command ==========
     def grip_command(self, grip_state):
         request = GripCommand.Request()
         request.grip = grip_state
         # Send Gripper Request
         return self.grip_cli.call_async(request)
+
     
     # ========== GUI Callbacks ==========
     def seq_cb(self, msg):
@@ -93,15 +95,16 @@ class ObjectDetection(Node):
                 response = self.control()
                 if response == -1:
                     self.is_running = False
-                    future = self.move_command([0.3, 0.0, 0.3])
+                    future = self.move_command([0.3, 0.0, 0.3, 0])
                     rclpy.spin_until_future_complete(self, future)
 
         elif cmd == 'stop':
             self.is_running = False
             print('STOP command received')
             # Send return home if failure
-            future = self.move_command([0.3, 0.0, 0.3])
+            future = self.move_command([0.3, 0.0, 0.3, 0])
             rclpy.spin_until_future_complete(self, future)
+
 
     # ========== Color Helper ==========
     def colour_class(self, colour):
@@ -115,6 +118,7 @@ class ObjectDetection(Node):
             else:
                 return -1
 
+
     # ========================================
     #           Get Cluster Postions
     # ========================================
@@ -126,6 +130,7 @@ class ObjectDetection(Node):
         '''
         request = ClusterInfoArray.Request()
         return self.pos_cli.call_async(request)
+
 
     # ========================================
     #        Get Cam to Base Transform
@@ -143,6 +148,7 @@ class ObjectDetection(Node):
                 return -1
 
         return self.tf2_buffer.lookup_transform("rx200/base_link", "camera_depth_optical_frame", Time(), Duration(seconds=5.0))
+
 
     # ========================================
     #         Get Transformed Postions
@@ -170,6 +176,7 @@ class ObjectDetection(Node):
         new_pos = homogeneous @ p
         return new_pos[:3]
 
+
     # ========================================
     #           Main Control Node
     # ========================================
@@ -177,7 +184,7 @@ class ObjectDetection(Node):
 
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        seq = [['move', 0.3, 0.0, 0.2]]
+        seq = [['move', 0.0, 0.0, 0.25, 60, 0]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
@@ -199,6 +206,7 @@ class ObjectDetection(Node):
             self.get_logger().error('[Object Detection] Transform Not Obtained')
             return -1
 
+
         # ========== Transform Postions ==========
         objects = []
         for items in result:
@@ -218,10 +226,17 @@ class ObjectDetection(Node):
         # ========== Get cv colour / orientation ==========
 
 
-        # ========== Pickup Second Block ==========
-
-
-        # ========== Place Second Block ==========
+        # ========== Pickup & Place Second Block ==========
+        seq = [['grip', False],
+               ['move', 0.3, 0.0, 0.2, 0],
+               ['move', 0.3, 0.0, 0.02, 0],
+               ['grip', True],
+               ['move', 0.3, 0.0, 0.2, 0],
+               ['move', 0.2, 0.2, 0.2, 0],
+               ['move', 0.2, 0.2, 0.08, 0],
+               ['grip', False],
+               ['move', 0.2, 0.2, 0.2, 0],
+               ]
 
 
         # ========== Pickup Thrid Block ==========
@@ -259,9 +274,11 @@ def movement_seq(node, seq):
             x = seq[i][1]
             y = seq[i][2]
             z = seq[i][3]
-            node.get_logger().info(f'[Command Request] Step {i+1} - Sending Goal: ({x}, {y}, {z})')
+            pitch = seq[i][4]
+            yaw = seq[i][5]
+            node.get_logger().info(f'[Command Request] Step {i+1} - Sending Goal: ({x}, {y}, {z}, {pitch}, {yaw})')
 
-            future = node.move_command([x, y, z])
+            future = node.move_command([x, y, z, yaw])
             rclpy.spin_until_future_complete(node, future)
             reseponse = future.result()
             result = reseponse.status
