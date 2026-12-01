@@ -95,14 +95,14 @@ class ObjectDetection(Node):
                 response = self.control()
                 if response == -1:
                     self.is_running = False
-                    future = self.move_command([0.3, 0.0, 0.3, 0])
+                    future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
                     rclpy.spin_until_future_complete(self, future)
 
         elif cmd == 'stop':
             self.is_running = False
             print('STOP command received')
             # Send return home if failure
-            future = self.move_command([0.3, 0.0, 0.3, 0])
+            future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
             rclpy.spin_until_future_complete(self, future)
 
 
@@ -184,7 +184,7 @@ class ObjectDetection(Node):
 
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        seq = [['move', 0.0, 0.0, 0.25, 60, 0]]
+        seq = [['move', 0, 0, 0.25, 60, 0]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
@@ -227,16 +227,16 @@ class ObjectDetection(Node):
 
 
         # ========== Pickup & Place Second Block ==========
-        seq = [['grip', False],
-               ['move', 0.3, 0.0, 0.2, 0],
-               ['move', 0.3, 0.0, 0.02, 0],
-               ['grip', True],
-               ['move', 0.3, 0.0, 0.2, 0],
-               ['move', 0.2, 0.2, 0.2, 0],
-               ['move', 0.2, 0.2, 0.08, 0],
-               ['grip', False],
-               ['move', 0.2, 0.2, 0.2, 0],
-               ]
+        #seq = [['grip', False],
+        #       ['move', 0.3, 0.0, 0.2, 0],
+        #       ['move', 0.3, 0.0, 0.02, 0],
+        #       ['grip', True],
+        #       ['move', 0.3, 0.0, 0.2, 0],
+        #       ['move', 0.2, 0.2, 0.2, 0],
+        #       ['move', 0.2, 0.2, 0.08, 0],
+        #       ['grip', False],
+        #       ['move', 0.2, 0.2, 0.2, 0],
+        #       ]
 
 
         # ========== Pickup Thrid Block ==========
@@ -271,14 +271,15 @@ def movement_seq(node, seq):
 
         # Arm Command Request
         elif seq[i][0] == 'move':
-            x = seq[i][1]
-            y = seq[i][2]
-            z = seq[i][3]
-            pitch = seq[i][4]
-            yaw = seq[i][5]
-            node.get_logger().info(f'[Command Request] Step {i+1} - Sending Goal: ({x}, {y}, {z}, {pitch}, {yaw})')
-
-            future = node.move_command([x, y, z, yaw])
+            x = float(seq[i][1])
+            y = float(seq[i][2])
+            z = float(seq[i][3])
+            pitch = float(seq[i][4])
+            yaw = float(seq[i][5])
+            goal = [x, y, z, pitch, yaw]
+            print(goal)
+            node.get_logger().info(f'[Command Request] Step {i+1} - Sending Goal: {goal}')
+            future = node.move_command(goal)
             rclpy.spin_until_future_complete(node, future)
             reseponse = future.result()
             result = reseponse.status
