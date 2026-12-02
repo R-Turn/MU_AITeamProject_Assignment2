@@ -6,11 +6,11 @@
     plane_dist_thresh: 0.005
     plane_max_iter: 50
     ror_min_neighbors: 5
-    ror_radius_search: 0.01
-    voxel_leaf_size: 0.004
+    ror_radius_search: 0.02
+    voxel_leaf_size: 0.005
     x_filter_max: 0.25
     x_filter_min: -0.25
-    y_filter_max: 0.12
-    y_filter_min: -0.25
-    z_filter_max: 0.5900000000000001
-    z_filter_min: 0.2
+    y_filter_max: 0.15000000000000002
+    y_filter_min: -0.21000000000000002
+    z_filter_max: 0.51
+    z_filter_min: 0.30000000000000004

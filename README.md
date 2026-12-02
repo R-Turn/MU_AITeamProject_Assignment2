@@ -15,7 +15,7 @@ ros2 run rx200_moveit_client rx200_moveit_control
 
 
 ### Manuall call move command service
-ros2 service call /move_command custom_interfaces/srv/MoveCommand "{goal: [0.3, 0.2, 0.3]}"
+ros2 service call /move_command custom_interfaces/srv/MoveCommand "{goal: [0.3, 0.2, 0.3, 0 ,0 ]}"
 
 ### Manuall call move command service
 ros2 service call /grip_command custom_interfaces/srv/GripCommand "{grip: false}"

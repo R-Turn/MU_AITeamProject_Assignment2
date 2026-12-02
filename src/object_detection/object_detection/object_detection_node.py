@@ -59,6 +59,10 @@ class ObjectDetection(Node):
         self.tf2_buffer = tf2_ros.Buffer()
         self.tf2_listener = tf2_ros.TransformListener(self.tf2_buffer, self)
 
+        # Set initial Pose
+        future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
+        rclpy.spin_until_future_complete(self, future)
+
         self.get_logger().info('[Object Detection] Command Client Initialized')
 
 
@@ -81,27 +85,35 @@ class ObjectDetection(Node):
     # ========== GUI Callbacks ==========
     def seq_cb(self, msg):
         self.stack_order = [c.strip().lower() for c in msg.data.split(',') if c.strip()]
-        print('Stacking order:', self.stack_order)
+        #print('Stacking order:', self.stack_order)
 
     def cmd_cb(self, msg):
         cmd = msg.data.strip().lower()
+        # Program Start
         if cmd == 'start':
-            print('Start command received')
+            #print('Start command received')
             if not self.stack_order:
                 self.get_logger().warn('[GUI] Select stacking order first!')
                 return
             if not self.is_running:
                 self.is_running = True
                 response = self.control()
+
+                # Failure Exit
                 if response == -1:
                     self.is_running = False
+                    future = self.move_command([0.15, 0.0, 0.25, 0.0, 0.0])
+                    rclpy.spin_until_future_complete(self, future)
                     future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
                     rclpy.spin_until_future_complete(self, future)
 
+        # Program stop
         elif cmd == 'stop':
             self.is_running = False
-            print('STOP command received')
+            #print('STOP command received')
             # Send return home if failure
+            future = self.move_command([0.15, 0.0, 0.25, 0.0, 0.0])
+            rclpy.spin_until_future_complete(self, future)
             future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
             rclpy.spin_until_future_complete(self, future)
 
@@ -184,11 +196,13 @@ class ObjectDetection(Node):
 
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        seq = [['move', 0, 0, 0.25, 60, 0]]
+        #seq = [['move', 0, 0, 0.25, 60, 0]]
+        seq = [['move', 0.07, 0.0, 0.30, 70, 0]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
-        if response == -1:
+        if response != 1:
+            self.get_logger().error('[Object Detection] Failure to move to Capture Pose')
             return -1
 
         # ========== Get Cluster Postions ==========
@@ -222,6 +236,20 @@ class ObjectDetection(Node):
             print('b) rgb: ', items.color)
             print('b) colour: ', colour)
             print('b) num_points: ', items.num_points)
+
+        
+        # ========== Detection checks ==========
+        if len(objects) < 3:
+            self.get_logger().error('[Object Detection] 3 Cubes not Located.')
+            return -1
+
+        # Check object not too far away
+        for cube in objects:
+            x = cube[0][0] * 10
+            y = cube[0][1] * 10
+            if np.sqrt(x**2 + y**2) > 3.5:
+                self.get_logger().error(f'[Object Detection] {cube[1]} cube too far.')
+                return -1
             
 
         # ========== Get cv colour / orientation ==========
@@ -230,69 +258,49 @@ class ObjectDetection(Node):
         bq = 0
 
         # ========== Get stack positions ==========
-        #self.stack_order
         pick_order = []
 
         # Add cube pick positions in order of stacking
         for cube in self.stack_order:
             for ob_c in objects:
                 if ob_c[1] == cube:
-                    print(cube, ob_c[0])
                     pick_order.append(ob_c[0])
                     continue
-
+        
         c1, c2, c3 = pick_order[0], pick_order[1], pick_order[2]
         p = [0, -0.2]
 
         # ========== Pickup & Place Second Block ==========
-        #seq = [['move', c2[0], c2[1], 0.15, 90, 0],
-        #       ['grip', True],
-        #       ['move', c2[0], c2[1], 0.02, 90, 0],
-        #       ['grip', False],
-        #       ['move', c2[0], c2[1], 0.15, 90, 0],
-        #       ['move', c1[0], c1[1], 0.15, 90, 0],
-        #       ['move', c1[0], c1[1], 0.06, 90, 0],
-        #       ['grip', True],
-        #       ['move', c1[0], c1[1], 0.2, 90, 0],
-        #       ['move', c3[0], c3[1], 0.2, 90, 0],
-        #       ['move', c3[0], c3[1], 0.02, 90, 0],
-        #       ['grip', False],
-        #       ['move', c1[0], c1[1], 0.22, 90, 0],
-        #       ['move', c1[0], c1[1], 0.1, 90, 0],
-        #       ['grip', True],
-        #       ['move', c1[0], c1[1], 0.22, 90, 0],
-        #       ]
-
         seq = [# Pnp 1
-               ['move', c1[0], c1[1], 0.15, 90, 0],
-               ['grip', True],
-               ['move', c1[0], c1[1], 0.02, 90, 0],
-               ['grip', False],
-               ['move', c1[0], c1[1], 0.15, 90, 0],
-               ['move', p[0], p[1], 0.15, 90, 0],
-               ['move', p[0], p[1], 0.02, 90, 0],
-               ['grip', True],
-               ['move', p[0], p[1], 0.15, 90, 0],
+               ['move', c1[0], c1[1], 0.15, 90, 0], # Move above 1st cube
+               ['grip', True],                      # Open Gripper
+               ['move', c1[0], c1[1], 0.02, 90, 0], # Move down to cube
+               ['grip', False],                     # Close Gripper
+               ['move', c1[0], c1[1], 0.15, 90, 0], # Move up
+               ['move', p[0], p[1], 0.25, 90, -90],   # Move to place hover
+               ['move', p[0], p[1], 0.02, 90, -90],   # Place 1st block
+               ['grip', True],                      # Open Gripper
+               ['move', p[0], p[1], 0.25, 90, -90],   # Move up
                # Pnp 1
-               ['move', c2[0], c2[1], 0.15, 90, 0],
-               ['grip', True],
-               ['move', c2[0], c2[1], 0.02, 90, 0],
-               ['grip', False],
-               ['move', c2[0], c2[1], 0.15, 90, 0],
-               ['move', p[0], p[1], 0.15, 90, 0],
-               ['move', p[0], p[1], 0.02, 90, 0],
-               ['grip', True],
-               ['move', p[0], p[1], 0.15, 90, 0],
-               # Pnp 1
-               ['move', c3[0], c3[1], 0.15, 90, 0],
-               ['grip', True],
-               ['move', c3[0], c3[1], 0.02, 90, 0],
-               ['grip', False],
-               ['move', c3[0], c3[1], 0.15, 90, 0],
-               ['move', p[0], p[1], 0.15, 90, 0],
-               ['move', p[0], p[1], 0.02, 90, 0],
-               ['grip', True],
-               ['move', p[0], p[1], 0.15, 90, 0],
+               ['move', c2[0], c2[1], 0.15, 90, 0], # Move above 1st cube
+               ['grip', True],                      # Open Gripper
+               ['move', c2[0], c2[1], 0.02, 90, 0], # Move down to cube
+               ['grip', False],                     # Close Gripper
+               ['move', c2[0], c2[1], 0.15, 90, 0], # Move up
+               ['move', p[0], p[1], 0.25, 90, -90],   # Move to place hover
+               ['move', p[0], p[1], 0.06, 90, -90],   # Place 1st block
+               ['grip', True],                      # Open Gripper
+               ['move', p[0], p[1], 0.25, 90, -90],   # Move up
+               # Pnp 3
+               ['move', c3[0], c3[1], 0.15, 90, 0], # Move above 3rd cube
+               ['grip', True],                      # Open Gripper
+               ['move', c3[0], c3[1], 0.02, 90, 0], # Move down to cube
+               ['grip', False],                     # Close Gripper
+               ['move', c3[0], c3[1], 0.15, 90, 0], # Move up
+               ['move', p[0], p[1], 0.25, 90, -90],   # Move to place hover
+               ['move', p[0], p[1], 0.10, 90, -90],   # Place 1st block
+               ['grip', True],                      # Open Gripper
+               ['move', p[0], p[1], 0.25, 90, -90],   # Move up
                ]
         
         response = movement_seq(self, seq)
@@ -325,6 +333,12 @@ def movement_seq(node, seq):
             reseponse = future.result()
             result = reseponse.status
 
+            # Client Busy
+            if result == -4:
+                i -= 1
+                node.get_logger().warning(f'[Command Request] Action Client Busy, Retrying...')
+                continue
+
             # Action Client result not successful
             if result != 1:
                 node.get_logger().info(f'[Command Request] Request Failed (Code: {result}, Exiting Sequence...)')
@@ -340,12 +354,18 @@ def movement_seq(node, seq):
             pitch = float(seq[i][4])
             yaw = float(seq[i][5])
             goal = [x, y, z, pitch, yaw]
-            print(goal)
+            
             node.get_logger().info(f'[Command Request] Step {i+1} - Sending Goal: {goal}')
             future = node.move_command(goal)
             rclpy.spin_until_future_complete(node, future)
             reseponse = future.result()
             result = reseponse.status
+
+            # Client Busy
+            if result == -4:
+                i -= 1
+                node.get_logger().warning(f'[Command Request] Action Client Busy, Retrying...')
+                continue
 
             # Action Client result not successful
             if result != 1:
