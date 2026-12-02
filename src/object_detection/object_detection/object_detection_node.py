@@ -60,6 +60,8 @@ class ObjectDetection(Node):
         self.tf2_listener = tf2_ros.TransformListener(self.tf2_buffer, self)
 
         # Set initial Pose
+        future = self.move_command([0.15, 0.0, 0.25, 0.0, 0.0])
+        rclpy.spin_until_future_complete(self, future)
         future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
         rclpy.spin_until_future_complete(self, future)
 
@@ -196,8 +198,8 @@ class ObjectDetection(Node):
 
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        #seq = [['move', 0, 0, 0.25, 60, 0]]
-        seq = [['move', 0.07, 0.0, 0.30, 70, 0]]
+        seq = [['move', 0.05, 0.0, 0.3, 65.0, 0.0]]
+        #seq = [['move', 0.07, 0.0, 0.30, 70, 0]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
@@ -270,7 +272,7 @@ class ObjectDetection(Node):
         c1, c2, c3 = pick_order[0], pick_order[1], pick_order[2]
         p = [0, -0.2]
 
-        # ========== Pickup & Place Second Block ==========
+        # ========== Pick & Place Sequence ==========
         seq = [# Pnp 1
                ['move', c1[0], c1[1], 0.15, 90, 0], # Move above 1st cube
                ['grip', True],                      # Open Gripper
@@ -308,12 +310,6 @@ class ObjectDetection(Node):
             return -1
 
         return -1
-
-
-        # ========== Pickup Thrid Block ==========
-
-
-        # ========== Place Third Block ==========
 
 
 

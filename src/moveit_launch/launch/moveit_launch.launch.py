@@ -110,7 +110,7 @@ def launch_setup(context, *args, **kwargs):
             executable='static_transform_publisher',
             name='gripper_to_camera_tf',
             arguments=[
-                '--x', '-0.005', '--y', '0.02', '--z', '0.115',
+                '--x', '0.017', '--y', '0.028', '--z', '0.12',
                 '--yaw', '0.0', '--pitch', '0.0', '--roll', '0.0',
                 '--frame-id', 'rx200/gripper_link',
                 '--child-frame-id', 'camera_link'
