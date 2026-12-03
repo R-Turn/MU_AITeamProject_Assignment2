@@ -2,26 +2,13 @@
 import cv2
 import math
 
-import threading
 import rclpy
 from rclpy.node import Node
-from rclpy.duration import Duration
-from rclpy.time import Time
 from rclpy.callback_groups import ReentrantCallbackGroup
-from rclpy.executors import MultiThreadedExecutor
 
-from std_msgs.msg import Float64MultiArray
-import numpy as np
-from interbotix_perception_msgs.srv import ClusterInfoArray
-import tf2_ros
+from custom_interfaces.srv import GetOrientation
 
-from rclpy.action import ActionClient
-from moveit_msgs.action import MoveGroup
-from moveit_msgs.msg import MotionPlanRequest, Constraints, JointConstraint
-
-# from custom_interfaces.srv import MoveCommand, GripCommand
-
-from cv_bridge import CvBridge, CvBridgeError
+from cv_bridge import CvBridge
 from sensor_msgs.msg import Image
 
 #the hue, saturation, and value ranges
@@ -52,7 +39,7 @@ class OpenCV(Node):
         self.orientations = [0.0, 0.0, 0.0]
 
         self.orientation_cb = ReentrantCallbackGroup()
-        self._srv = self.create_service(Float64MultiArray, 'orientation', callback_group=self._orientation_cb)
+        self._srv = self.create_service(GetOrientation, 'orientation', self._orientation_cb)
         
         
     def image_callback(self, msg):
@@ -67,10 +54,11 @@ class OpenCV(Node):
 
     def get_orientations(self, detections):
         self.orientations = [detections[0][3], detections[1][3], detections[2][3]]
-        # print(self.orientations)
+        print(self.orientations)
 
     async def _orientation_cb(self, request, response):
-        response.orientations = self.get_orientations()
+        detections = []
+        response.orientations = self.get_orientations(detections)
         self.get_logger().info(f'[Colour Orientation Node] Sending Orientations: {response.orientations}' )
         return response
         
@@ -91,6 +79,7 @@ class OpenCV(Node):
         detections = self.detect_colour("red", frame, red_mask, RED, kernel, min_area, detections)
         detections = self.detect_colour("yellow", frame, yellow_mask, YELLOW, kernel, min_area, detections)
         detections = self.detect_colour("blue", frame, blue_mask, BLUE, kernel, min_area, detections)
+        print(detections)
         self.get_orientations(detections)
         return frame, detections
 
@@ -142,6 +131,7 @@ class OpenCV(Node):
 
             #adds information to the detections list
             detections.append((color_name, center_x, center_y, orientation))
+            # print(detections)
 
             #label just for visual reasons
             label = f"{color_name} ({center_x}, {center_y}) {orientation:.1f} deg"
