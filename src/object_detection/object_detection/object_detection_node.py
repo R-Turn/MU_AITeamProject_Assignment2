@@ -60,10 +60,13 @@ class ObjectDetection(Node):
         self.tf2_listener = tf2_ros.TransformListener(self.tf2_buffer, self)
 
         # Set initial Pose
-        future = self.move_command([0.15, 0.0, 0.25, 0.0, 0.0])
-        rclpy.spin_until_future_complete(self, future)
-        future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
-        rclpy.spin_until_future_complete(self, future)
+        seq = [['move', 0.15, 0.0, 0.25, 0.0, 0.0],
+               ['move', 0.15, 0.0, 0.15, 0.0, 0.0]]
+        response = movement_seq(self, seq)
+        if response != 1:
+            self.get_logger().error('[Object Detection] Failure to Home')
+            return -1
+
 
         self.get_logger().info('[Object Detection] Command Client Initialized')
 
@@ -87,13 +90,12 @@ class ObjectDetection(Node):
     # ========== GUI Callbacks ==========
     def seq_cb(self, msg):
         self.stack_order = [c.strip().lower() for c in msg.data.split(',') if c.strip()]
-        #print('Stacking order:', self.stack_order)
 
     def cmd_cb(self, msg):
         cmd = msg.data.strip().lower()
         # Program Start
         if cmd == 'start':
-            #print('Start command received')
+            self.get_logger().warn('[GUI] Starting')
             if not self.stack_order:
                 self.get_logger().warn('[GUI] Select stacking order first!')
                 return
@@ -104,20 +106,24 @@ class ObjectDetection(Node):
                 # Failure Exit
                 if response == -1:
                     self.is_running = False
-                    future = self.move_command([0.15, 0.0, 0.25, 0.0, 0.0])
-                    rclpy.spin_until_future_complete(self, future)
-                    future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
-                    rclpy.spin_until_future_complete(self, future)
+                    seq = [['move', 0.15, 0.0, 0.25, 0.0, 0.0],
+                           ['move', 0.15, 0.0, 0.15, 0.0, 0.0]]
+                    response = movement_seq(self, seq)
+                    if response != 1:
+                        self.get_logger().error('[Object Detection] Failure to Home after Error')
+                        return -1
 
         # Program stop
         elif cmd == 'stop':
             self.is_running = False
-            #print('STOP command received')
+            self.get_logger().warn('[GUI] Stoping')
             # Send return home if failure
-            future = self.move_command([0.15, 0.0, 0.25, 0.0, 0.0])
-            rclpy.spin_until_future_complete(self, future)
-            future = self.move_command([0.15, 0.0, 0.15, 0.0, 0.0])
-            rclpy.spin_until_future_complete(self, future)
+            seq = [['move', 0.15, 0.0, 0.25, 0.0, 0.0],
+                   ['move', 0.15, 0.0, 0.15, 0.0, 0.0]]
+            response = movement_seq(self, seq)
+            if response != 1:
+                self.get_logger().error('[Object Detection] Failure to Home after Stop')
+                return -1
 
 
     # ========== Color Helper ==========
@@ -198,8 +204,8 @@ class ObjectDetection(Node):
 
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        seq = [['move', 0.05, 0.0, 0.3, 65.0, 0.0]]
-        #seq = [['move', 0.07, 0.0, 0.30, 70, 0]]
+        #seq = [['move', 0.05, 0.0, 0.3, 65.0, 0.0]]
+        seq = [['move', 0.1, 0.0, 0.3, 75.0, 0.0]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
@@ -232,12 +238,12 @@ class ObjectDetection(Node):
             colour = self.colour_class(items.color)
             objects.append([new_pos, colour, items.num_points])
 
-            print(f'\nObject #{result.index(items)}:')
-            print(f'a) Cam Pos [x, y, z]: {pos}', )
-            print(f'a) Base Pos [x, y, z]: [{new_pos[0]}, {new_pos[1]}, {new_pos[2]}]')
-            print('b) rgb: ', items.color)
-            print('b) colour: ', colour)
-            print('b) num_points: ', items.num_points)
+            #print(f'\nObject #{result.index(items)}:')
+            #print(f'a) Cam Pos [x, y, z]: {pos}', )
+            #print(f'a) Base Pos [x, y, z]: [{new_pos[0]}, {new_pos[1]}, {new_pos[2]}]')
+            #print('b) rgb: ', items.color)
+            #print('b) colour: ', colour)
+            #print('b) num_points: ', items.num_points)
 
         
         # ========== Detection checks ==========
@@ -332,7 +338,7 @@ def movement_seq(node, seq):
             # Client Busy
             if result == -4:
                 i -= 1
-                node.get_logger().warning(f'[Command Request] Action Client Busy, Retrying...')
+                node.get_logger().warn(f'[Command Request] Action Client Busy, Retrying...')
                 continue
 
             # Action Client result not successful
@@ -360,7 +366,7 @@ def movement_seq(node, seq):
             # Client Busy
             if result == -4:
                 i -= 1
-                node.get_logger().warning(f'[Command Request] Action Client Busy, Retrying...')
+                node.get_logger().warn(f'[Command Request] Action Client Busy, Retrying...')
                 continue
 
             # Action Client result not successful
