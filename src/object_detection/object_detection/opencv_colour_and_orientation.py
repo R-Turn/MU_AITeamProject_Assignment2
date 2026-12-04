@@ -39,7 +39,7 @@ class OpenCV(Node):
         self.orientations = [0.0, 0.0, 0.0]
 
         self.cubeInfo_cb = ReentrantCallbackGroup()
-        self._srv = self.create_service(CubeInfo, 'orientation', callback_group=self._orientation_cb)
+        self._srv = self.create_service(CubeInfo, 'orientation', self._orientation_cb)
         
         
     def image_callback(self, msg):

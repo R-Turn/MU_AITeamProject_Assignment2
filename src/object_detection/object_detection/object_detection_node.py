@@ -18,7 +18,7 @@ from rclpy.action import ActionClient
 from moveit_msgs.action import MoveGroup
 from moveit_msgs.msg import MotionPlanRequest, Constraints, JointConstraint
 
-from custom_interfaces.srv import MoveCommand, GripCommand
+from custom_interfaces.srv import MoveCommand, GripCommand, CubeInfo
 
 import numpy as np
 import cv2 as cv
@@ -53,7 +53,12 @@ class ObjectDetection(Node):
         # Clusters Position Service Client
         self.pos_cli = self.create_client(ClusterInfoArray, '/pc_filter/get_cluster_positions')
         while not self.pos_cli.wait_for_service(timeout_sec=1.0):
-            self.get_logger().info('[Command Request] Object detection service not available, waiting again...')
+            self.get_logger().info('[Cluster Pos] Cluster detection service not available, waiting again...')
+
+        # Orienation Service Client
+        self.orient_cli = self.create_client(CubeInfo, 'orientation')
+        while not self.orient_cli.wait_for_service(timeout_sec=1.0):
+            self.get_logger().info('[Orientation] Object orientation service not available, waiting again...')
 
         # TF2 transform (for camera)
         self.tf2_buffer = tf2_ros.Buffer()
@@ -153,6 +158,19 @@ class ObjectDetection(Node):
 
 
     # ========================================
+    #           Get Orientation
+    # ========================================
+    def get_orient(self):
+        '''
+        Get opencv object orientation (r,y,b orienation).
+        Inputs: N/A
+        Outputs: list of objects orientation (ryb).
+        '''
+        request = CubeInfo.Request()
+        return self.pos_cli.call_async(request)
+
+
+    # ========================================
     #        Get Cam to Base Transform
     # ========================================
     def get_transform(self):
@@ -201,7 +219,6 @@ class ObjectDetection(Node):
     #           Main Control Node
     # ========================================
     def control(self):
-
         # ========== Move Command ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
         #seq = [['move', 0.05, 0.0, 0.3, 65.0, 0.0]]
@@ -213,6 +230,7 @@ class ObjectDetection(Node):
             self.get_logger().error('[Object Detection] Failure to move to Capture Pose')
             return -1
 
+
         # ========== Get Cluster Postions ==========
         future = self.get_pos()
         rclpy.spin_until_future_complete(self, future)
@@ -222,11 +240,21 @@ class ObjectDetection(Node):
             self.get_logger().error('[Object Detection] No Objects Detected')
             return -1
 
+        
         # ========== Get Transform ==========
         transform = self.get_transform()
         if transform == -1:
             self.get_logger().error('[Object Detection] Transform Not Obtained')
             return -1
+
+
+        # ========== Get cv orientation ==========
+        future = self.get_pos()
+        rclpy.spin_until_future_complete(self, future)
+        result = future.result().orientations
+        rq = result[0]
+        yq = result[1]
+        bq = result[2]
 
 
         # ========== Transform Postions ==========
@@ -236,7 +264,15 @@ class ObjectDetection(Node):
             new_pos = self.pos_transform(pos, transform)
             new_pos[0] +=0.01
             colour = self.colour_class(items.color)
-            objects.append([new_pos, colour, items.num_points])
+            orientation = None
+            if colour == 'red':
+                orientation = rq
+            elif colour == 'yellow':
+                orientation = yq
+            elif colour == 'blue':
+                orientation = bq
+
+            objects.append([new_pos, colour, items.num_points, orientation])
 
             #print(f'\nObject #{result.index(items)}:')
             #print(f'a) Cam Pos [x, y, z]: {pos}', )
@@ -245,7 +281,7 @@ class ObjectDetection(Node):
             #print('b) colour: ', colour)
             #print('b) num_points: ', items.num_points)
 
-        
+
         # ========== Detection checks ==========
         if len(objects) < 3:
             self.get_logger().error('[Object Detection] 3 Cubes not Located.')
@@ -258,12 +294,7 @@ class ObjectDetection(Node):
             if np.sqrt(x**2 + y**2) > 3.5:
                 self.get_logger().error(f'[Object Detection] {cube[1]} cube too far.')
                 return -1
-            
 
-        # ========== Get cv colour / orientation ==========
-        rq = 0
-        yq = 0
-        bq = 0
 
         # ========== Get stack positions ==========
         pick_order = []
@@ -272,39 +303,40 @@ class ObjectDetection(Node):
         for cube in self.stack_order:
             for ob_c in objects:
                 if ob_c[1] == cube:
-                    pick_order.append(ob_c[0])
+                    pick_order.append([ob_c[0], ob_c[3]])
                     continue
         
-        c1, c2, c3 = pick_order[0], pick_order[1], pick_order[2]
+        c1, c2, c3 = pick_order[0][0], pick_order[1][0], pick_order[2][0]
+        q1, q2, q3 = pick_order[0][1], pick_order[1][1], pick_order[2][1]
         p = [0, -0.2]
 
         # ========== Pick & Place Sequence ==========
         seq = [# Pnp 1
-               ['move', c1[0], c1[1], 0.15, 90, 0], # Move above 1st cube
+               ['move', c1[0], c1[1], 0.15, 90, q1], # Move above 1st cube
                ['grip', True],                      # Open Gripper
-               ['move', c1[0], c1[1], 0.02, 90, 0], # Move down to cube
+               ['move', c1[0], c1[1], 0.02, 90, q1], # Move down to cube
                ['grip', False],                     # Close Gripper
-               ['move', c1[0], c1[1], 0.15, 90, 0], # Move up
+               ['move', c1[0], c1[1], 0.15, 90, q1], # Move up
                ['move', p[0], p[1], 0.25, 90, -90],   # Move to place hover
                ['move', p[0], p[1], 0.02, 90, -90],   # Place 1st block
                ['grip', True],                      # Open Gripper
                ['move', p[0], p[1], 0.25, 90, -90],   # Move up
                # Pnp 1
-               ['move', c2[0], c2[1], 0.15, 90, 0], # Move above 1st cube
+               ['move', c2[0], c2[1], 0.15, 90, q2], # Move above 1st cube
                ['grip', True],                      # Open Gripper
-               ['move', c2[0], c2[1], 0.02, 90, 0], # Move down to cube
+               ['move', c2[0], c2[1], 0.02, 90, q2], # Move down to cube
                ['grip', False],                     # Close Gripper
-               ['move', c2[0], c2[1], 0.15, 90, 0], # Move up
+               ['move', c2[0], c2[1], 0.15, 90, q2], # Move up
                ['move', p[0], p[1], 0.25, 90, -90],   # Move to place hover
                ['move', p[0], p[1], 0.06, 90, -90],   # Place 1st block
                ['grip', True],                      # Open Gripper
                ['move', p[0], p[1], 0.25, 90, -90],   # Move up
                # Pnp 3
-               ['move', c3[0], c3[1], 0.15, 90, 0], # Move above 3rd cube
+               ['move', c3[0], c3[1], 0.15, 90, q3], # Move above 3rd cube
                ['grip', True],                      # Open Gripper
-               ['move', c3[0], c3[1], 0.02, 90, 0], # Move down to cube
+               ['move', c3[0], c3[1], 0.02, 90, q3], # Move down to cube
                ['grip', False],                     # Close Gripper
-               ['move', c3[0], c3[1], 0.15, 90, 0], # Move up
+               ['move', c3[0], c3[1], 0.15, 90, q3], # Move up
                ['move', p[0], p[1], 0.25, 90, -90],   # Move to place hover
                ['move', p[0], p[1], 0.10, 90, -90],   # Place 1st block
                ['grip', True],                      # Open Gripper
