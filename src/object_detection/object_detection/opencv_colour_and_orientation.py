@@ -37,27 +37,28 @@ class OpenCV(Node):
         
         # Orientation of Red, Yellow, Blue cubes
         self.orientations = [0.0, 0.0, 0.0]
+        self.centres = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
         self.cubeInfo_cb = ReentrantCallbackGroup()
-        self._srv = self.create_service(CubeInfo, 'orientation', callback_group=self._orientation_cb)
+        self._srv = self.create_service(CubeInfo, 'orientation', self._orientation_cb)
         
         
     def image_callback(self, msg):
         print('camera cuh')
         frame = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
         print('camera cuh cuh')
-        annotated, detections = self.detect_squares(frame)
+        annotated = self.detect_squares(frame)
         print('camera cuh cuh cuh')
         cv2.imwrite('camera_cuh.jpg', annotated)
         cv2.imshow("Color square detector", annotated)
         print('camera cuh cuh cuh cuh')
 
-    def get_orientations(self, detections):
-        self.orientations = [detections[0][3], detections[1][3], detections[2][3]]
-        # print(self.orientations)
+    # def get_orientations(self, detections):
+    #     self.orientations = [detections[0][3], detections[1][3], detections[2][3]]
+    #     # print(self.orientations)
 
     async def _orientation_cb(self, request, response):
-        response.orientations = self.get_orientations()
+        response.orientations = self.orientations
         self.get_logger().info(f'[Colour Orientation Node] Sending Orientations: {response.orientations}' )
         return response
         
@@ -67,7 +68,6 @@ class OpenCV(Node):
     def detect_squares(self, frame, min_area=700):
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
-        detections = []
         #bitwise or the two masks
         red_mask = cv2.bitwise_or(
                 cv2.inRange(hsv, LOWER_RED_1, UPPER_RED_1),
@@ -75,13 +75,16 @@ class OpenCV(Node):
                 )
         yellow_mask = cv2.inRange(hsv, LOWER_YELLOW, UPPER_YELLOW)
         blue_mask = cv2.inRange(hsv, LOWER_BLUE, UPPER_BLUE)
-        detections = self.detect_colour("red", frame, red_mask, RED, kernel, min_area, detections)
-        detections = self.detect_colour("yellow", frame, yellow_mask, YELLOW, kernel, min_area, detections)
-        detections = self.detect_colour("blue", frame, blue_mask, BLUE, kernel, min_area, detections)
-        self.get_orientations(detections)
-        return frame, detections
+        red_detections = self.detect_colour("red", frame, red_mask, RED, kernel, min_area)
+        yellow_detections = self.detect_colour("yellow", frame, yellow_mask, YELLOW, kernel, min_area)
+        blue_detections = self.detect_colour("blue", frame, blue_mask, BLUE, kernel, min_area)#
 
-    def detect_colour(self, color_name, frame, mask, bounding_colour, kernel, min_area, detections):
+        self.orientations = [red_detections[3], yellow_detections[3], blue_detections[3]]
+        self.centres = [red_detections[1], red_detections[2], yellow_detections[1], yellow_detections[2], blue_detections[1], blue_detections[2]]
+
+        return frame
+
+    def detect_colour(self, color_name, frame, mask, bounding_colour, kernel, min_area):
 
         #morphological open and close operations, and then finding shapes
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
@@ -128,7 +131,7 @@ class OpenCV(Node):
             orientation = orientation % 90.0 #modulus cause was getting angles over 90, which i dont think is necessary for this?
 
             #adds information to the detections list
-            detections.append((color_name, center_x, center_y, orientation))
+            detections = (color_name, center_x, center_y, orientation)
 
             #label just for visual reasons
             label = f"{color_name} ({center_x}, {center_y}) {orientation:.1f} deg"
