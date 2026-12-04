@@ -2,24 +2,11 @@
 import cv2
 import math
 
-import threading
 import rclpy
 from rclpy.node import Node
-from rclpy.duration import Duration
-from rclpy.time import Time
 from rclpy.callback_groups import ReentrantCallbackGroup
-from rclpy.executors import MultiThreadedExecutor
 
-from std_msgs.msg import Float64MultiArray
-import numpy as np
-from interbotix_perception_msgs.srv import ClusterInfoArray
-import tf2_ros
-
-from rclpy.action import ActionClient
-from moveit_msgs.action import MoveGroup
-from moveit_msgs.msg import MotionPlanRequest, Constraints, JointConstraint
-
-# from custom_interfaces.srv import MoveCommand, GripCommand
+from custom_interfaces.srv import CubeInfo
 
 from cv_bridge import CvBridge, CvBridgeError
 from sensor_msgs.msg import Image
@@ -34,8 +21,8 @@ UPPER_RED_2 = (179, 255, 255)
 LOWER_YELLOW = (18, 90, 80)
 UPPER_YELLOW = (38, 255, 255)
 
-LOWER_BLUE = (90, 80, 50)
-UPPER_BLUE = (135, 255, 255)
+LOWER_BLUE = (130, 70, 50)
+UPPER_BLUE = (160, 255, 255)
 
 RED = (0, 0, 255)
 YELLOW = (0, 255, 255)
@@ -51,8 +38,8 @@ class OpenCV(Node):
         # Orientation of Red, Yellow, Blue cubes
         self.orientations = [0.0, 0.0, 0.0]
 
-        self.orientation_cb = ReentrantCallbackGroup()
-        self._srv = self.create_service(Float64MultiArray, 'orientation', callback_group=self._orientation_cb)
+        self.cubeInfo_cb = ReentrantCallbackGroup()
+        self._srv = self.create_service(CubeInfo, 'orientation', callback_group=self._orientation_cb)
         
         
     def image_callback(self, msg):
