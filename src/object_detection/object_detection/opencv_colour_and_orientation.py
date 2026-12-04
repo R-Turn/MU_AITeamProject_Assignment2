@@ -131,7 +131,6 @@ class OpenCV(Node):
 
             #adds information to the detections list
             detections.append((color_name, center_x, center_y, orientation))
-            # print(detections)
 
             #label just for visual reasons
             label = f"{color_name} ({center_x}, {center_y}) {orientation:.1f} deg"
