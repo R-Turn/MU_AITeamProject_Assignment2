@@ -86,9 +86,9 @@ class RX200MoveItActionClient(Node):
         oc.header.frame_id = self.base_link
         oc.link_name = self.ee_link
         oc.orientation = p.pose.orientation
-        oc.absolute_x_axis_tolerance = 0.005
-        oc.absolute_y_axis_tolerance = 0.005
-        oc.absolute_z_axis_tolerance = 0.005
+        oc.absolute_x_axis_tolerance = 0.05
+        oc.absolute_y_axis_tolerance = 0.05
+        oc.absolute_z_axis_tolerance = 0.05
         oc.weight = 1.0
 
         # goal tolerance 

@@ -132,6 +132,11 @@ def launch_setup(context, *args, **kwargs):
             executable='rx200_moveit_control',
         )
 
+    object_detection = Node(
+            package='object_detection',
+            executable='object_detection',
+        )
+
     return [
         rs_camera_launch_include,
         pc_filter_launch_include,
@@ -139,7 +144,8 @@ def launch_setup(context, *args, **kwargs):
         gripper_camera_tf,
         rx200_launch,
         moveit_client,
-        cube_gui_node
+        cube_gui_node,
+        object_detection
     ]
 
 
