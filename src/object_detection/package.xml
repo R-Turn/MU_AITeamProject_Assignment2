@@ -11,6 +11,20 @@
   <test_depend>ament_flake8</test_depend>
   <test_depend>ament_pep257</test_depend>
   <test_depend>python3-pytest</test_depend>
+  <test_depend>threading</test_depend>
+  <test_depend>tkinter</test_depend>
+  <test_depend>rclpy</test_depend>
+  <test_depend>std_msgs</test_depend>
+  <test_depend>numpy</test_depend>
+  <test_depend>interbotix_perception_msgs</test_depend>
+  <test_depend>tf2_ros</test_depend>
+  <test_depend>moveit_msgs</test_depend>
+  <test_depend>sensor_msgs</test_depend>
+  <test_depend>cv2</test_depend>
+  <test_depend>cv_bridge</test_depend>
+  <test_depend>math</test_depend>
+  <test_depend>custom_interfaces</test_depend>
+  
 
   <export>
     <build_type>ament_python</build_type>

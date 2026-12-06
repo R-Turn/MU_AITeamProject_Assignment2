@@ -357,6 +357,12 @@ class ObjectDetection(Node):
 def movement_seq(node, seq):
     # ========== Sequencer ==========
     for i in range(len(seq)):
+        # Check if stopped
+        if node.is_running == False:
+            node.get_logger().warn('[Command Request] Stop recieved, ending sequencer early.')
+            return -1
+
+
         # Gripper Command Request
         if seq[i][0] == 'grip':
             grip_state = seq[i][1]
