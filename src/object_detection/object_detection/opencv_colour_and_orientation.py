@@ -21,7 +21,7 @@ UPPER_RED_2 = (179, 255, 255)
 LOWER_YELLOW = (18, 90, 80)
 UPPER_YELLOW = (38, 255, 255)
 
-LOWER_BLUE = (130, 70, 50)
+LOWER_BLUE = (130, 30, 50)
 UPPER_BLUE = (160, 255, 255)
 
 RED = (0, 0, 255)
@@ -40,7 +40,7 @@ class OpenCV(Node):
         self.centres = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
         self.cubeInfo_cb = ReentrantCallbackGroup()
-        self._srv = self.create_service(CubeInfo, 'orientation', self._orientation_cb)
+        self._srv = self.create_service(CubeInfo, 'orientation', self._cubeInfo_cb)
         
         
     def image_callback(self, msg):
@@ -53,13 +53,11 @@ class OpenCV(Node):
         cv2.imshow("Color square detector", annotated)
         print('camera cuh cuh cuh cuh')
 
-    # def get_orientations(self, detections):
-    #     self.orientations = [detections[0][3], detections[1][3], detections[2][3]]
-    #     # print(self.orientations)
-
-    async def _orientation_cb(self, request, response):
+    async def _cubeInfo_cb(self, request, response):
         response.orientations = self.orientations
         self.get_logger().info(f'[Colour Orientation Node] Sending Orientations: {response.orientations}' )
+        response.centres = self.centres
+        self.get_logger().info(f'[Colour Orientation Node] Sending Centres: {response.centres}')
         return response
         
         
@@ -68,6 +66,7 @@ class OpenCV(Node):
     def detect_squares(self, frame, min_area=700):
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (5, 5))
+        detections = []
         #bitwise or the two masks
         red_mask = cv2.bitwise_or(
                 cv2.inRange(hsv, LOWER_RED_1, UPPER_RED_1),
@@ -75,16 +74,20 @@ class OpenCV(Node):
                 )
         yellow_mask = cv2.inRange(hsv, LOWER_YELLOW, UPPER_YELLOW)
         blue_mask = cv2.inRange(hsv, LOWER_BLUE, UPPER_BLUE)
-        red_detections = self.detect_colour("red", frame, red_mask, RED, kernel, min_area)
-        yellow_detections = self.detect_colour("yellow", frame, yellow_mask, YELLOW, kernel, min_area)
-        blue_detections = self.detect_colour("blue", frame, blue_mask, BLUE, kernel, min_area)#
 
-        self.orientations = [red_detections[3], yellow_detections[3], blue_detections[3]]
-        self.centres = [red_detections[1], red_detections[2], yellow_detections[1], yellow_detections[2], blue_detections[1], blue_detections[2]]
+        detections = self.detect_colour("red", frame, red_mask, RED, kernel, min_area, detections)
+        detections = self.detect_colour("yellow", frame, yellow_mask, YELLOW, kernel, min_area, detections)
+        detections = self.detect_colour("blue", frame, blue_mask, BLUE, kernel, min_area, detections)
+        print(self.detect_colour("red", frame, red_mask, RED, kernel, min_area, detections))
+
+        self.orientations = [detections[0][3], detections[1][3], detections[2][3]]
+        self.centres = [detections[0][1], detections[0][2], detections[1][1], detections[1][2], detections[2][1], detections[2][2]]
+
+        # print(self.orientations)
 
         return frame
 
-    def detect_colour(self, color_name, frame, mask, bounding_colour, kernel, min_area):
+    def detect_colour(self, color_name, frame, mask, bounding_colour, kernel, min_area, detections):
 
         #morphological open and close operations, and then finding shapes
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
@@ -131,7 +134,9 @@ class OpenCV(Node):
             orientation = orientation % 90.0 #modulus cause was getting angles over 90, which i dont think is necessary for this?
 
             #adds information to the detections list
-            detections = (color_name, center_x, center_y, orientation)
+            # detections = [color_name, center_x, center_y, orientation]
+            # detections = [center_x, center_y, orientation]
+            detections = detections.append((color_name, center_x, center_y, orientation))
 
             #label just for visual reasons
             label = f"{color_name} ({center_x}, {center_y}) {orientation:.1f} deg"

@@ -1,2 +1,3 @@
 ---
 float64[3] orientations 
+float64[6] centres
