@@ -150,7 +150,7 @@ def launch_setup(context, *args, **kwargs):
         rx200_launch,
         moveit_client,
         cube_gui_node,
-        #object_detection,
+        object_detection,
         camera_cv
     ]
 
