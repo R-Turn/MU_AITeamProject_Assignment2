@@ -26,13 +26,13 @@ This package contain launch file and tuned filter parameters,
 
 ## Launch
 
-Step1
+Step 1
 ```source ~/interbotix_ws/install/setup.bash```
 
-Step2
+Step 2
 ```colon build```
 
-Step3 
+Step 3 
 ```source install/setup.bash```
 
 Step 4
