@@ -41,17 +41,7 @@ Step 4
 
 Run from the launch file using:
 
-```ros2 launch moveit_launch moveit_launch.launch.py``` It will run Rviz and GUI 
-
-
-open another terminal and type in:
-
-```Source install/setup.bash```
-
-then:
-
-```ros2 run object_detection object_detection```
-
+```ros2 launch moveit_launch moveit_launch.launch.py``` It will run Rviz and GUI.
 
 Input the desired block order through the GUI, selecting the buttons in the desired order.
 
