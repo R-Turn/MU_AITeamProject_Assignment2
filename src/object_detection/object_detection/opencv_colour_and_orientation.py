@@ -37,6 +37,7 @@ class OpenCV(Node):
         
         # Orientation of Red, Yellow, Blue cubes
         self.orientations = [0.0, 0.0, 0.0]
+        # x, y coords of centres of Red, Yellow, Blue cubes
         self.centres = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
         self.cubeInfo_cb = ReentrantCallbackGroup()
@@ -44,14 +45,9 @@ class OpenCV(Node):
         
         
     def image_callback(self, msg):
-        print('camera cuh')
         frame = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
-        print('camera cuh cuh')
         annotated = self.detect_squares(frame)
-        print('camera cuh cuh cuh')
-        cv2.imwrite('camera_cuh.jpg', annotated)
         cv2.imshow("Color square detector", annotated)
-        print('camera cuh cuh cuh cuh')
 
     async def _cubeInfo_cb(self, request, response):
         response.orientations = self.orientations
@@ -78,12 +74,22 @@ class OpenCV(Node):
         detections = self.detect_colour("red", frame, red_mask, RED, kernel, min_area, detections)
         detections = self.detect_colour("yellow", frame, yellow_mask, YELLOW, kernel, min_area, detections)
         detections = self.detect_colour("blue", frame, blue_mask, BLUE, kernel, min_area, detections)
-        print(self.detect_colour("red", frame, red_mask, RED, kernel, min_area, detections))
 
-        self.orientations = [detections[0][3], detections[1][3], detections[2][3]]
-        self.centres = [detections[0][1], detections[0][2], detections[1][1], detections[1][2], detections[2][1], detections[2][2]]
+        try:
+            red_orient = detections[0][3]
+        except IndexError:
+            red_orient = 0.0
+        try:
+            yellow_orient = detections[1][3]
+        except IndexError:
+            yellow_orient = 0.0
+        try: 
+            blue_orient = detections[2][3]
+        except IndexError:
+            blue_orient = 0.0
+        self.orientations = [red_orient, yellow_orient, blue_orient]
 
-        # print(self.orientations)
+        # self.centres = [detections[0][1], detections[0][2], detections[1][1], detections[1][2], detections[2][1], detections[2][2]]
 
         return frame
 
@@ -136,7 +142,9 @@ class OpenCV(Node):
             #adds information to the detections list
             # detections = [color_name, center_x, center_y, orientation]
             # detections = [center_x, center_y, orientation]
-            detections = detections.append((color_name, center_x, center_y, orientation))
+            detections.append((color_name, center_x, center_y, orientation))
+
+            self.get_logger().info(f'[OPEN CV NODE]: detections matrix: {detections}')
 
             #label just for visual reasons
             label = f"{color_name} ({center_x}, {center_y}) {orientation:.1f} deg"
@@ -155,7 +163,7 @@ def main(args=None):
 
     rclpy.init(args=args)
     node = OpenCV()
-    rclpy.spin_once(node)
+    rclpy.spin(node)
     node.destroy_node()
     rclpy.shutdown()
 
