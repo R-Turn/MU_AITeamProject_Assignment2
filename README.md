@@ -28,15 +28,19 @@ This package contain launch file and tuned filter parameters,
 
 Step1
 ```source ~/interbotix_ws/install/setup.bash```
+
 Step2
 ```colon build```
+
 Step3 
 ```source install/setup.bash```
 
 Step 4
+
 Run from the launch file using:
 
 ```ros2 launch moveit_launch moveit_launch.launch.py``` It will run Rviz and GUI 
+
 
 open another terminal and type in:
 
