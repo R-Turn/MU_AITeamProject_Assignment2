@@ -4,7 +4,7 @@ package_name = 'object_detection'
 
 setup(
     name=package_name,
-    version='0.0.0',
+    version='0.1.1',
     packages=find_packages(exclude=['test']),
     data_files=[
         ('share/ament_index/resource_index/packages',
@@ -13,9 +13,9 @@ setup(
     ],
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='master26',
+    maintainer='Brandon Young',
     maintainer_email='brandon.young.2027@mumail.ie',
-    description='TODO: Package description',
+    description='RX200 Object Detection Pkg, contains nodes for object_dection (main control), GUI, and opencv_colour_and_orientation (cube detections)',
     license='Apache-2.0',
     extras_require={
         'test': [

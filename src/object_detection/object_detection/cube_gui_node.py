@@ -1,10 +1,13 @@
+
+#=======importts========
+
 import threading
 import tkinter as tk 
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
-
+#=======Class=========
 class CubeControlGUI(Node):
     def __init__(self):
         super().__init__('cube_control_gui')
@@ -17,7 +20,7 @@ class CubeControlGUI(Node):
         self.root.geometry('420x420')
         self.root.resizable(False, False)
 
-        # Sneaky little UFO hovering around for fun 
+        # Sneaky little UFO
         self.canvas = tk.Canvas(self.root, width=360, height=50, highlightthickness=0)
         self.canvas.pack(pady=5)
         self.ufo_x, self.ufo_dx, self.step = 40, 3, 0
@@ -25,10 +28,11 @@ class CubeControlGUI(Node):
             self.canvas.create_arc(28, 10, 52, 30, start=0, extent=180, fill='#38BDF8'),
             self.canvas.create_oval(15, 20, 65, 34, fill="#320CC9"),
         ]
+
         self.light = self.canvas.create_oval(36, 25, 44, 29, fill="#06632D", outline='')
         self.animate_ufo()
 
-        # ===Color Buttons===
+        # ===Color Buttons for Order===
         tk.Label(self.root, text='1. Stacking Order (Bottom → Top)', 
                  font=('Arial', 11, 'bold'), 
                  fg='Purple').pack(pady=6)
@@ -54,6 +58,7 @@ class CubeControlGUI(Node):
         tk.Label(self.root, textvariable=self.order_var, 
                  font=('Arial', 10, 'bold'), 
                  wraplength=340).pack(pady=10)
+
         tk.Button(self.root, text='Clear Order', 
                   bg="#0F0F10", 
                   fg='#19B80D', 
@@ -61,7 +66,7 @@ class CubeControlGUI(Node):
                   width=14, 
                   command=self.clear_order).pack()
 
-        # Start / Stop Button
+        # =====Start / Stop Button======
         tk.Label(self.root, text='2. Execution Control', 
                  font=('Arial', 11, 'bold'), 
                  fg='Purple').pack(pady=(14, 6))
@@ -84,6 +89,7 @@ class CubeControlGUI(Node):
         self.status_var = tk.StringVar(value='Status: Idle')
         tk.Label(self.root, textvariable=self.status_var, font=('Arial', 10, 'bold'), fg="#010101").pack(pady=12)
 
+    #======UFO Animation=======
     def animate_ufo(self):
         if not (30 < self.ufo_x < 330): self.ufo_dx = -self.ufo_dx
         self.step += 1
@@ -92,12 +98,14 @@ class CubeControlGUI(Node):
         for part in (*self.ufo, self.light): self.canvas.move(part, self.ufo_dx, dy)
         self.root.after(40, self.animate_ufo)
 
+    #======show cube stack order======
     def add_cube(self, color):
         self.stack_order.append(color)
         self.btns[color].config(state='disabled')
         self.order_var.set('Order: ' + ' --> '.join(c.upper() for c in self.stack_order))
         self.status_var.set(f'Status: Added {color.upper()} ({len(self.stack_order)}/3)')
 
+    #======show whether stack order is empty or not=======
     def clear_order(self):
         self.stack_order.clear()
         for b in self.btns.values(): b.config(state='normal')
@@ -105,6 +113,7 @@ class CubeControlGUI(Node):
         self.status_var.set('Status: Cleared')
         self.canvas.itemconfig(self.light, fill='#FACC15')
 
+    #======Start Button / Tell the user to pick at least one cube========
     def start_robot(self):
         if not self.stack_order:
             self.status_var.set('Status: Pick at least one cube!')
@@ -112,8 +121,9 @@ class CubeControlGUI(Node):
         self.seq_pub.publish(String(data=','.join(self.stack_order)))
         self.cmd_pub.publish(String(data='start'))
         self.canvas.itemconfig(self.light, fill='#22C55E')
-        self.status_var.set('Status: RUNNING...')
+        self.status_var.set('Status: RUNNING...')#
 
+    #=======Stop Button========
     def stop_robot(self):
         self.cmd_pub.publish(String(data='stop'))
         self.canvas.itemconfig(self.light, fill='#EF4444')
@@ -127,8 +137,11 @@ class CubeControlGUI(Node):
 def main(args=None):
     rclpy.init(args=args)
     node = CubeControlGUI()
-    try: node.run()
-    finally: node.destroy_node(); rclpy.shutdown()
+    try: 
+        node.run()
+    finally: 
+        node.destroy_node(); 
+        rclpy.shutdown()
 
 
 if __name__ == '__main__':
