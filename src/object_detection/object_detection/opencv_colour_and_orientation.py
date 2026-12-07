@@ -15,14 +15,14 @@ from sensor_msgs.msg import Image
 #red needs two casue its wraps around the 0˚ hue boundary
 LOWER_RED_1 = (0, 100, 70)
 UPPER_RED_1 = (10, 255, 255)
-LOWER_RED_2 = (140, 100, 70)
+LOWER_RED_2 = (150, 100, 70)
 UPPER_RED_2 = (179, 255, 255)
 
 LOWER_YELLOW = (18, 90, 80)
 UPPER_YELLOW = (38, 255, 255)
 
-LOWER_BLUE = (130, 30, 50)
-UPPER_BLUE = (160, 255, 255)
+LOWER_BLUE = (100, 30, 50)
+UPPER_BLUE = (125, 255, 255)
 
 RED = (0, 0, 255)
 YELLOW = (0, 255, 255)
@@ -47,7 +47,7 @@ class OpenCV(Node):
     def image_callback(self, msg):
         frame = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
         annotated = self.detect_squares(frame)
-        cv2.imshow("Color square detector", annotated)
+        #cv2.imshow("Color square detector", annotated)
 
     async def _cubeInfo_cb(self, request, response):
         response.orientations = self.orientations
@@ -87,10 +87,34 @@ class OpenCV(Node):
             blue_orient = detections[2][3]
         except IndexError:
             blue_orient = 0.0
-        self.orientations = [red_orient, yellow_orient, blue_orient]
+        self.orientations = [-1*red_orient, -1*yellow_orient, -1*blue_orient]
 
-        # self.centres = [detections[0][1], detections[0][2], detections[1][1], detections[1][2], detections[2][1], detections[2][2]]
+        try:
+            red_x = detections[0][1]
+        except IndexError:
+            red_x = -1.0
+        try: 
+            red_y = detections[0][2]
+        except IndexError:
+            red_y = -1.0
+        try:
+            yellow_x = detections[1][1]
+        except IndexError:
+            yellow_x = -1.0
+        try: 
+            yellow_y = detections[1][2]
+        except IndexError:
+            yellow_y = -1.0
+        try:
+            blue_x = detections[2][1]
+        except IndexError:
+            blue_x = -1.0
+        try: 
+            blue_y = detections[2][2]
+        except IndexError:
+            blue_y = -1.0
 
+        self.centres = [float(red_x), float(red_y), float(yellow_x), float(yellow_y), float(blue_x), float(blue_y)]
         return frame
 
     def detect_colour(self, color_name, frame, mask, bounding_colour, kernel, min_area, detections):
@@ -144,7 +168,7 @@ class OpenCV(Node):
             # detections = [center_x, center_y, orientation]
             detections.append((color_name, center_x, center_y, orientation))
 
-            self.get_logger().info(f'[OPEN CV NODE]: detections matrix: {detections}')
+            #self.get_logger().info(f'[OPEN CV NODE]: detections matrix: {detections}')
 
             #label just for visual reasons
             label = f"{color_name} ({center_x}, {center_y}) {orientation:.1f} deg"

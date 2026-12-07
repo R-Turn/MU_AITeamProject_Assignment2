@@ -110,7 +110,7 @@ def launch_setup(context, *args, **kwargs):
             executable='static_transform_publisher',
             name='gripper_to_camera_tf',
             arguments=[
-                '--x', '0.017', '--y', '0.028', '--z', '0.12',
+                '--x', '0.0', '--y', '0.018', '--z', '0.125',
                 '--yaw', '0.0', '--pitch', '0.0', '--roll', '0.0',
                 '--frame-id', 'rx200/gripper_link',
                 '--child-frame-id', 'camera_link'
@@ -137,6 +137,11 @@ def launch_setup(context, *args, **kwargs):
             executable='object_detection',
         )
 
+    camera_cv = Node(
+                package='object_detection',
+                executable='camera_cv',
+            )
+
     return [
         rs_camera_launch_include,
         pc_filter_launch_include,
@@ -145,7 +150,8 @@ def launch_setup(context, *args, **kwargs):
         rx200_launch,
         moveit_client,
         cube_gui_node,
-        object_detection
+        #object_detection,
+        camera_cv
     ]
 
 

@@ -37,6 +37,7 @@ class ObjectDetection(Node):
         # GUI State & Subscribers
         self.stack_order = []
         self.is_running = False
+        self.stopped = False
         self.create_subscription(String, '/stack_sequence', self.seq_cb, 10, callback_group=self.cb_group)
         self.create_subscription(String, '/robot_command', self.cmd_cb, 10 ,callback_group=self.cb_group)
 
@@ -70,7 +71,6 @@ class ObjectDetection(Node):
         response = movement_seq(self, seq)
         if response != 1:
             self.get_logger().error('[Object Detection] Failure to Home')
-            return -1
 
 
         self.get_logger().info('[Object Detection] Command Client Initialized')
@@ -100,6 +100,7 @@ class ObjectDetection(Node):
         cmd = msg.data.strip().lower()
         # Program Start
         if cmd == 'start':
+            self.stopped = False
             self.get_logger().warn('[GUI] Starting')
             if not self.stack_order:
                 self.get_logger().warn('[GUI] Select stacking order first!')
@@ -120,6 +121,7 @@ class ObjectDetection(Node):
 
         # Program stop
         elif cmd == 'stop':
+            
             self.is_running = False
             self.get_logger().warn('[GUI] Stoping')
             # Send return home if failure
@@ -129,6 +131,7 @@ class ObjectDetection(Node):
             if response != 1:
                 self.get_logger().error('[Object Detection] Failure to Home after Stop')
                 return -1
+            self.stopped = True
 
 
     # ========== Color Helper ==========
@@ -167,7 +170,7 @@ class ObjectDetection(Node):
         Outputs: list of objects orientation (ryb).
         '''
         request = CubeInfo.Request()
-        return self.pos_cli.call_async(request)
+        return self.orient_cli.call_async(request)
 
 
     # ========================================
@@ -219,10 +222,9 @@ class ObjectDetection(Node):
     #           Main Control Node
     # ========================================
     def control(self):
-        # ========== Move Command ==========
+        # ========== Move to Capture ==========
         self.get_logger().info('[Object Detection] Moving to Capture Postion')
-        #seq = [['move', 0.05, 0.0, 0.3, 65.0, 0.0]]
-        seq = [['move', 0.1, 0.0, 0.3, 75.0, 0.0]]
+        seq = [['move', 0.0, 0.0, 0.25, 55.0, 0.0]]
 
         # Move overhead (for capture)
         response = movement_seq(self, seq)
@@ -230,15 +232,38 @@ class ObjectDetection(Node):
             self.get_logger().error('[Object Detection] Failure to move to Capture Pose')
             return -1
 
-
         # ========== Get Cluster Postions ==========
         future = self.get_pos()
         rclpy.spin_until_future_complete(self, future)
 
-        result = future.result().clusters
-        if len(result) == 0:
+        result_pos = future.result().clusters
+        if len(result_pos) == 0:
             self.get_logger().error('[Object Detection] No Objects Detected')
             return -1
+
+        if len(result_pos) < 3:
+            self.get_logger().info('[Object Detection] Area Wipe.')
+            seq = [['move', 0.2, 0.15, 0.15, 90.0, 0.0],
+                   ['move', 0.2, 0.15, 0.035, 90.0, 0.0],
+                   ['move', 0.3, -0.15, 0.035, 90.0, 0.0],
+                   ['move', 0.3, 0.15, 0.035, 90.0, 0.0],
+                   ['move', 0.2, -0.15, 0.035, 90.0, 0.0],
+                   ['move', 0.2, -0.15, 0.15, 90.0, 0.0],
+                   ['move', 0.0, 0.0, 0.25, 55.0, 0.0]
+                   ]
+    
+            # Move overhead (for capture)
+            response = movement_seq(self, seq)
+            if response != 1:
+                self.get_logger().error('[Object Detection] Failure to move to Capture Pose')
+                return -1
+
+            # Check positions again
+            future = self.get_pos()
+            rclpy.spin_until_future_complete(self, future)
+            if len(result_pos) < 3:
+                self.get_logger().error('[Object Detection] Failed to Detect All objects')
+                return -1
 
         
         # ========== Get Transform ==========
@@ -249,17 +274,26 @@ class ObjectDetection(Node):
 
 
         # ========== Get cv orientation ==========
-        future = self.get_pos()
+        seq = [['move', 0.15, 0.0, 0.25, 90.0, 0.0]]
+        
+        # Move overhead (for capture)
+        response = movement_seq(self, seq)
+        if response != 1:
+            self.get_logger().error('[Object Detection] Failure to move to Orientation Capture Pose')
+            return -1
+        
+        future = self.get_orient()
         rclpy.spin_until_future_complete(self, future)
-        result = future.result().orientations
-        rq = result[0]
-        yq = result[1]
-        bq = result[2]
+        result_orient = future.result().orientations
+        #print(result_orient)
+        rq = result_orient[0]
+        yq = result_orient[1]
+        bq = result_orient[2]
 
 
         # ========== Transform Postions ==========
         objects = []
-        for items in result:
+        for items in result_pos:
             pos = [items.position.x, items.position.y, items.position.z]
             new_pos = self.pos_transform(pos, transform)
             new_pos[0] +=0.01
@@ -273,13 +307,6 @@ class ObjectDetection(Node):
                 orientation = bq
 
             objects.append([new_pos, colour, items.num_points, orientation])
-
-            #print(f'\nObject #{result.index(items)}:')
-            #print(f'a) Cam Pos [x, y, z]: {pos}', )
-            #print(f'a) Base Pos [x, y, z]: [{new_pos[0]}, {new_pos[1]}, {new_pos[2]}]')
-            #print('b) rgb: ', items.color)
-            #print('b) colour: ', colour)
-            #print('b) num_points: ', items.num_points)
 
 
         # ========== Detection checks ==========
@@ -358,7 +385,7 @@ def movement_seq(node, seq):
     # ========== Sequencer ==========
     for i in range(len(seq)):
         # Check if stopped
-        if node.is_running == False:
+        if node.stopped == True:
             node.get_logger().warn('[Command Request] Stop recieved, ending sequencer early.')
             return -1
 

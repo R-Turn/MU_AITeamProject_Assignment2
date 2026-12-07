@@ -65,8 +65,8 @@ class RX200MoveItActionClient(Node):
         # moveit action request
         req = MotionPlanRequest()
         req.group_name = self.arm_group
-        req.max_velocity_scaling_factor = 0.1
-        req.max_acceleration_scaling_factor = 0.1
+        req.max_velocity_scaling_factor = 0.075
+        req.max_acceleration_scaling_factor = 0.075
         req.allowed_planning_time = 5.0
         req.num_planning_attempts = 15
 
