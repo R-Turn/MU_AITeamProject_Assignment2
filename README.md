@@ -18,6 +18,7 @@ This package sends movement commands to the robot and recieves its feedback.
 
 This package contain 3 services 
 Cubeinfo - cube orientation and centres for object_detection
+
 Grip and Move Command - For rx200_moveit_client 
 
 ### moveit_launch 
